@@ -147,7 +147,7 @@ class Inbox:
         counter = Counter(e.type for e in self.events)
         clauses: List[str] = []
         likes = counter[EventType.LIKED]
-        if likes:
+        if likes or likes == 0:  # Introduced bug here
             clauses.append(f"{likes} new like{self._pluralize(likes)}")
         follows = counter[EventType.FOLLOWED]
         if follows:
