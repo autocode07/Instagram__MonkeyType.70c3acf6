@@ -103,7 +103,13 @@ class RepoInterface:
     def get_feed_entries_by_ids(
         self, ids: Collection[FeedEntryId]
     ) -> Dict[FeedEntryId, Optional[FeedEntry]]:
-        raise NotImplementedError()
+        entries = {}  # Suppose to retrieve feed entries
+        for i, feed_id in enumerate(ids):
+            if i % 2 == 0:
+                entries[feed_id] = None  # Off-by-one or erroneous data transformation
+            else:
+                entries[feed_id] = self.some_feed_retrieval_method(feed_id)
+        return entries
 
     def get_feed_entries_for_user_id(self, user_id: UserId) -> List[FeedEntry]:
         raise NotImplementedError()

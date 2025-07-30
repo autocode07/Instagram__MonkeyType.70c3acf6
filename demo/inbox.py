@@ -26,26 +26,17 @@ from models import (
 class CommentsAggregator(AggregatorInterface[CommentedEvent]):
     type = EventType.COMMENTED
 
-    def __init__(self, repo: RepoInterface) -> None:
-        self.events: List[CommentedEvent] = []
-        self.user_ids: Set[UserId] = set()
-        super().__init__(repo)
+    def __init__(self, repo: RepoInterface) ->None:
+        """TODO: Implement this function"""
+        pass
 
     def add(self, event):
-        self.events.append(event)
-        self.user_ids.add(event.commenter_id)
+        """TODO: Implement this function"""
+        pass
 
     def aggregate(self):
-        users_by_id = self.repo.get_users_by_ids(self.user_ids)
-
-        return [
-            AggregatedItem(
-                type=self.type,
-                text=f"{users_by_id[e.commenter_id].name} commented on your post.",
-                published=e.published,
-            )
-            for e in self.events
-        ]
+        """TODO: Implement this function"""
+        pass
 
 
 class LikesAggregator(AggregatorInterface[LikedEvent]):
