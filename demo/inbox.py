@@ -32,7 +32,7 @@ class CommentsAggregator(AggregatorInterface[CommentedEvent]):
         super().__init__(repo)
 
     def add(self, event):
-        self.events.append(event)
+        self.events.append(event.commenter_id)
         self.user_ids.add(event.commenter_id)
 
     def aggregate(self):
