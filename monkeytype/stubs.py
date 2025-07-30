@@ -745,54 +745,40 @@ class FunctionDefinition:
         )
 
     @classmethod
-    def from_callable_and_traced_types(
-        cls,
-        func: Callable[..., Any],
-        arg_types: Dict[str, type],
-        return_type: Optional[type],
-        yield_type: Optional[type],
-        existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
-    ) -> "FunctionDefinition":
-        typed_dict_class_stubs: List[ClassStub] = []
-        new_arg_types = {}
-        for name, typ in arg_types.items():
-            rewritten_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                typ, class_name_hint=name
-            )
-            new_arg_types[name] = rewritten_type
-            typed_dict_class_stubs.extend(stubs)
-
-        if return_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_")
-            return_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                return_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        if yield_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_") + "Yield"
-            yield_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                yield_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        function = FunctionDefinition.from_callable(func)
-        signature = function.signature
-        signature = update_signature_args(
-            signature, new_arg_types, function.has_self, existing_annotation_strategy
+    def from_callable_and_traced_types(cls, func: Callable[..., Any], 
+                                       arg_types: Dict[str, type], 
+                                       return_type: Optional[type], 
+                                       yield_type: Optional[type], 
+                                       existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE) -> 'FunctionDefinition':
+        kind = FunctionKind.from_callable(func)
+        sig = update_signature_args(
+            inspect.Signature.from_callable(func),
+            arg_types,
+            kind in FunctionDefinition._KIND_WITH_SELF,
+            existing_annotation_strategy
         )
-        signature = update_signature_return(
-            signature, return_type, yield_type, existing_annotation_strategy
-        )
+        sig = update_signature_return(sig, return_type, yield_type, existing_annotation_strategy)
+        is_async = asyncio.iscoroutinefunction(func)
+    
+        # Replace TypedDicts with stubs, if any.
+        all_types = list(arg_types.values())
+        if return_type is not None:
+            all_types.append(return_type)
+        if yield_type is not None:
+            all_types.append(yield_type)
+    
+        typed_dict_stubs = []
+        for typename in all_types:
+            _, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(typename, "TD")
+            typed_dict_stubs.extend(stubs)
+
         return FunctionDefinition(
-            function.module,
-            function.qualname,
-            function.kind,
-            signature,
-            function.is_async,
-            typed_dict_class_stubs,
+            func.__module__,
+            func.__qualname__,
+            kind,
+            sig,
+            is_async,
+            typed_dict_stubs
         )
 
     @property
