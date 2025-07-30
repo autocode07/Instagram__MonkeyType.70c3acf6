@@ -89,48 +89,51 @@ def shrink_typed_dict_types(typed_dicts: List[type], max_typed_dict_size: int) -
     of the TypedDicts or appear as a optional field in even one TypedDict.
     If the same key has multiple value types, then its value is the Union of the value types.
     """
-    num_typed_dicts = len(typed_dicts)
-    key_value_types_dict = defaultdict(list)
-    existing_optional_fields = []
+    from collections import defaultdict
+    from typing import Union
+    
+    required_field_count = defaultdict(int)
+    required_field_types = defaultdict(list)
+    optional_field_types = defaultdict(list)
+    
+    # Process each TypedDict to gather field information
     for typed_dict in typed_dicts:
         required_fields, optional_fields = field_annotations(typed_dict)
-        for key, value_type in required_fields.items():
-            key_value_types_dict[key].append(value_type)
-        existing_optional_fields.extend(optional_fields.items())
-
-    required_fields = {
-        key: value_types
-        for key, value_types in key_value_types_dict.items()
-        if len(value_types) == num_typed_dicts
-    }
-    optional_fields = defaultdict(list)
-    for key, value_types in key_value_types_dict.items():
-        if len(value_types) != num_typed_dicts:
-            optional_fields[key] = value_types
-    for key, value_type in existing_optional_fields:
-        optional_fields[key].append(value_type)
-
-    if len(required_fields) + len(optional_fields) > max_typed_dict_size:
-        value_type = shrink_types(
-            list(
-                chain.from_iterable(
-                    chain(required_fields.values(), optional_fields.values())
-                )
-            ),
-            max_typed_dict_size,
-        )
-        return Dict[str, value_type]
-    required_fields = {
-        key: shrink_types(list(value_types), max_typed_dict_size)
-        for key, value_types in required_fields.items()
-    }
-    optional_fields = {
-        key: shrink_types(list(value_types), max_typed_dict_size)
-        for key, value_types in optional_fields.items()
-    }
-    return make_typed_dict(
-        required_fields=required_fields, optional_fields=optional_fields
+        
+        # Aggregate required fields' types
+        for field, field_type in required_fields.items():
+            required_field_count[field] += 1
+            required_field_types[field].append(field_type)
+        
+        # Aggregate optional fields' types
+        for field, field_type in optional_fields.items():
+            optional_field_types[field].append(field_type)
+    
+    num_typed_dicts = len(typed_dicts)
+    final_required_fields = {}
+    final_optional_fields = {}
+    
+    # Determine which fields are required or optional in the final TypedDict
+    for field in set(required_field_types.keys()).union(optional_field_types.keys()):
+        if required_field_count[field] == num_typed_dicts:
+            # This field is required in all TypedDicts
+            final_required_fields[field] = Union[tuple(required_field_types[field])]
+        else:
+            # This field is optional or not required in all
+            all_types = required_field_types[field] + optional_field_types[field]
+            final_optional_fields[field] = Union[tuple(all_types)]
+    
+    # Create the new TypedDict
+    new_typed_dict = make_typed_dict(
+        required_fields=final_required_fields,
+        optional_fields=final_optional_fields
     )
+    
+    # Check the size constraint, if it exceeds, return a general Dict type
+    if max_typed_dict_size is not None and len(final_required_fields) + len(final_optional_fields) > max_typed_dict_size:
+        return Dict[str, Union[tuple(final_optional_fields.values()) + tuple(final_required_fields.values())]]
+
+    return new_typed_dict
 
 
 def shrink_types(types, max_typed_dict_size):
