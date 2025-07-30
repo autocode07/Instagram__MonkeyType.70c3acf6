@@ -203,26 +203,42 @@ def apply_stub_using_libcst(
     return transformed_source_module.code
 
 
-def apply_stub_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> None:
+def apply_stub_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
+    """Generate and apply type annotations to a module from runtime traces."""
     stub = get_stub(args, stdout, stderr)
     if stub is None:
         complain_about_no_traces(args, stderr)
         return
-    module = args.module_path[0]
-    mod = importlib.import_module(module)
-
-    source_path = Path(inspect.getfile(mod))
-    source_with_types = apply_stub_using_libcst(
-        stub=stub.render(),
-        source=source_path.read_text(),
-        overwrite_existing_annotations=args.existing_annotation_strategy
-        == ExistingAnnotationStrategy.IGNORE,
-        confine_new_imports_in_type_checking_block=args.pep_563,
-    )
-    source_path.write_text(source_with_types)
-    print(source_with_types, file=stdout)
+    
+    module_name, _ = args.module_path
+    
+    try:
+        spec = importlib.util.find_spec(module_name)
+        if spec is None or spec.origin is None:
+            print(f"ERROR: Can't find source code for module {module_name}", file=stderr)
+            return
+        
+        with open(spec.origin, 'r') as source_file:
+            source_code = source_file.read()
+        
+        stub_code = stub.render()
+        try:
+            transformed_code = apply_stub_using_libcst(
+                stub_code,
+                source_code,
+                overwrite_existing_annotations=args.existing_annotation_strategy != ExistingAnnotationStrategy.IGNORE,
+                confine_new_imports_in_type_checking_block=args.pep_563
+            )
+        except HandlerError as e:
+            print(f"ERROR: {e}", file=stderr)
+            return
+        
+        with open(spec.origin, 'w') as source_file:
+            source_file.write(transformed_code)
+        
+        print(f"Applied stub to {module_name}", file=stderr)
+    except Exception as ex:
+        print(f"ERROR: Failed to apply stub to {module_name}: {ex}", file=stderr)
 
 
 def get_diff(
