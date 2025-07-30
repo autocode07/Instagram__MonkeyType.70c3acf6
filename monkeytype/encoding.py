@@ -93,9 +93,18 @@ _HIDDEN_BUILTIN_TYPES: Dict[str, type] = {
 
 
 def typed_dict_from_dict(d: TypeDict) -> type:
-    return TypedDict(
-        d["qualname"], {k: type_from_dict(v) for k, v in d["elem_types"].items()}
-    )
+    module = d["module"]
+    qualname = d["qualname"]
+    elem_type_dicts = d["elem_types"]
+
+    # Reconstruct the element types from their dictionary representations
+    elem_types = {name: type_from_dict(elem_type_dicts[name]) for name in elem_type_dicts}
+
+    # Fetch the TypedDict base class defined in the specified module
+    TypedDictClass = get_name_in_module(module, qualname)
+
+    # Create a new TypedDict using the fetched class and the reconstructed element types
+    return TypedDictClass.__class__(qualname, (TypedDictClass,), elem_types)
 
 
 def type_from_dict(d: TypeDict) -> type:
