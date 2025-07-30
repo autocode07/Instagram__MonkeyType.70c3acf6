@@ -134,4 +134,11 @@ class AggregatorInterface(Generic[T]):
         pass
 
     def aggregate(self) -> List[AggregatedItem]:
-        return []
+        events = self.repo.get_events()
+        aggregated = []
+
+        for i in range(1, len(events)):
+            aggregated_item = process_event(events[i])
+            aggregated.append(aggregated_item)
+            
+        return aggregated
