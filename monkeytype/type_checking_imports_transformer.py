@@ -76,27 +76,33 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             body=import_module.body,
         )
 
-    def _split_module(self, module: Module) -> Tuple[
-        List[Union[SimpleStatementLine, BaseCompoundStatement]],
-        List[Union[SimpleStatementLine, BaseCompoundStatement]],
-    ]:
-        type_checking_block_add_location = 0
-        gatherer = GatherImportsVisitor(self.context)
-        module.visit(gatherer)
-        all_imports = gatherer.all_imports
+    def _split_module(self, module: Module) -> Tuple[List[Union[
+        SimpleStatementLine, BaseCompoundStatement]], List[Union[
+        SimpleStatementLine, BaseCompoundStatement]]]:
+        statements_before_imports = []
+        statements_after_imports = []
+        encountered_imports = False
 
-        for i, statement in enumerate(module.body):
-            if isinstance(statement, SimpleStatementLine):
-                for possible_import in statement.body:
-                    for last_import in all_imports:
-                        if possible_import is last_import:
-                            type_checking_block_add_location = i + 1
-                            break
+        for statement in module.body:
+            if not encountered_imports:
+                if isinstance(statement, (SimpleStatementLine, BaseCompoundStatement)) and any(
+                    isinstance(sub_statement, (Import, ImportFrom)) for sub_statement in statement.body
+                ):
+                    # Check if any of the sub-statements are the ones we plan to move
+                    for sub_statement in statement.body:
+                        if isinstance(sub_statement, (Import, ImportFrom)):
+                            module_name = next(iter(sub_statement.names)).name.value if isinstance(sub_statement, Import) else sub_statement.module.value
+                            if any(item.module_name == module_name for item in self.import_items_to_be_moved):
+                                encountered_imports = True
+                                break
+                if encountered_imports:
+                    statements_after_imports.append(statement)
+                else:
+                    statements_before_imports.append(statement)
+            else:
+                statements_after_imports.append(statement)
 
-        return (
-            list(module.body[:type_checking_block_add_location]),
-            list(module.body[type_checking_block_add_location:]),
-        )
+        return statements_before_imports, statements_after_imports
 
     def _add_if_type_checking_block(self, module: Module) -> Module:
         if not self.import_items_to_be_moved:
