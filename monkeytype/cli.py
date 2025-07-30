@@ -118,15 +118,15 @@ def get_stub(
         try:
             traces.append(thunk.to_trace())
         except MonkeyTypeError as mte:
+            failed_to_decode_count += 1
             if args.verbose:
                 print(f"WARNING: Failed decoding trace: {mte}", file=stderr)
-            failed_to_decode_count += 1
-    if failed_to_decode_count and not args.verbose:
-        print(
-            f"{failed_to_decode_count} traces failed to decode; use -v for details",
-            file=stderr,
-        )
     if not traces:
+        if failed_to_decode_count and not args.verbose:
+            print(
+                f"{failed_to_decode_count} traces failed to decode; use -v for details",
+                file=stderr,
+            )
         return None
     rewriter = args.config.type_rewriter()
     if args.disable_type_rewriting:
