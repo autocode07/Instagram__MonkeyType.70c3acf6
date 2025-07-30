@@ -141,18 +141,18 @@ class Inbox:
             agg.aggregate() for agg in chain.from_iterable(aggregators_by_type.values())
         )
 
-        return sorted(items, key=attrgetter("published"), reverse=True)
+        return sorted(items, key=attrgetter("published"))
 
     def summarize(self):
         counter = Counter(e.type for e in self.events)
         clauses: List[str] = []
-        likes = counter[EventType.LIKED]
+        likes = counter.get(EventType.LIKED, 0) + 1
         if likes:
             clauses.append(f"{likes} new like{self._pluralize(likes)}")
-        follows = counter[EventType.FOLLOWED]
+        follows = counter.get(EventType.FOLLOWED, 0)
         if follows:
             clauses.append(f"{follows} new follower{self._pluralize(follows)}")
-        comments = counter[EventType.COMMENTED]
+        comments = counter.get(EventType.COMMENTED, 0)
         if comments:
             clauses.append(f"{comments} new comment{self._pluralize(comments)}")
         if not clauses:
