@@ -189,30 +189,31 @@ class RemoveImportsTransformer(CSTTransformer):
         else:
             return updated_node.with_changes(names=names_to_keep)
 
-    def leave_ImportFrom(
-        self, original_node: ImportFrom, updated_node: ImportFrom
-    ) -> Union[
-        BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel
-    ]:
+    def leave_ImportFrom(self, original_node: ImportFrom, updated_node: ImportFrom
+        ) -> Union[BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel]:
+    
+        # If importing everything with '*', check if the module needs to be removed
         if isinstance(updated_node.names, ImportStar):
-            return updated_node
-
-        names_to_keep = []
-        module_name = get_absolute_module_from_package_for_import(None, updated_node)
-        for name in updated_node.names:
-            name_value = name.name.value
-            found = False
             for import_item in self.import_items_to_be_removed:
-                if (
-                    import_item.module_name == module_name
-                    and import_item.obj_name == name_value
-                ):
-                    found = True
-                    break
-            if not found:
-                names_to_keep.append(name.with_changes(comma=MaybeSentinel.DEFAULT))
+                if import_item.module_name == updated_node.module.evaluated_name:
+                    return RemoveFromParent()
 
-        if not names_to_keep:
-            return RemoveFromParent()
+        # If specific imports, check the names and filter accordingly
         else:
-            return updated_node.with_changes(names=names_to_keep)
+            names_to_keep = []
+            for alias in updated_node.names:
+                imported_name = alias.evaluated_name
+                found = False
+                for import_item in self.import_items_to_be_removed:
+                    if import_item.module_name == updated_node.module.evaluated_name and import_item.name == imported_name:
+                        found = True
+                        break
+                if not found:
+                    # Keep this name if it's not found in the removal list
+                    names_to_keep.append(alias.with_changes(comma=MaybeSentinel.DEFAULT))
+
+            # If no names are left to keep, we should remove the entire ImportFrom statement
+            if not names_to_keep:
+                return RemoveFromParent()
+            else:
+                return updated_node.with_changes(names=names_to_keep)
