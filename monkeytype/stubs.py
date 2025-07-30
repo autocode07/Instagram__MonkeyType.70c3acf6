@@ -356,8 +356,9 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         )
 
     def make_builtin_tuple(self, elements: Iterable[str]) -> str:
-        elems = list(elements)
-        return ", ".join(elems) if elems else "()"
+        """Constructs and returns a string representation of a Tuple type
+        for the provided elements."""
+        return f"Tuple[{', '.join(elements)}]"
 
     def make_container_type(self, container_type: str, elements: str) -> str:
         return f"{container_type}[{elements}]"
