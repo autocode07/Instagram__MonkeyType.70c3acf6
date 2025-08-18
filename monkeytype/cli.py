@@ -210,7 +210,6 @@ def apply_stub_handler(
     if stub is None:
         complain_about_no_traces(args, stderr)
         return
-    module = args.module_path[0]
     mod = importlib.import_module(module)
 
     source_path = Path(inspect.getfile(mod))
