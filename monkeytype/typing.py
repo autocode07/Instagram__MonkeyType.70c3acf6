@@ -460,13 +460,34 @@ class RewriteAnonymousTypedDictToDict(TypeRewriter):
     """TypedDict('Foo', {"k": v1, ...}) -> Dict[str, Union[v1, ...]]."""
 
     def rewrite_anonymous_TypedDict(self, typed_dict):
+        """TODO: Implement this function"""
         assert is_anonymous_typed_dict(typed_dict)
         required_fields, optional_fields = field_annotations(typed_dict)
-        all_value_types = [*required_fields.values(), *optional_fields.values()]
-        if not all_value_types:
-            # Special-case this because we can't justify any type.
-            return Dict[Any, Any]
-        return Dict[str, Union[tuple(self.rewrite(typ) for typ in all_value_types)]]
+    
+        # Collect all value types from both required and optional fields
+        all_value_types = []
+    
+        # Add rewritten types from required fields
+        for value_type in required_fields.values():
+            all_value_types.append(self.rewrite(value_type))
+    
+        # Add rewritten types from optional fields
+        for value_type in optional_fields.values():
+            all_value_types.append(self.rewrite(value_type))
+    
+        # Create Union of all value types
+        if len(all_value_types) == 0:
+            # If no fields, use Any for the value type
+            value_union = Any
+        elif len(all_value_types) == 1:
+            # If only one type, no need for Union
+            value_union = all_value_types[0]
+        else:
+            # Create Union of all value types
+            value_union = Union[tuple(all_value_types)]
+    
+        # Return Dict[str, Union[...]]
+        return Dict[str, value_union]
 
 
 class ChainedRewriter(TypeRewriter):
