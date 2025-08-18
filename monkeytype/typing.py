@@ -82,54 +82,80 @@ def is_anonymous_typed_dict(typ: type) -> bool:
     return is_typed_dict(typ) and typ.__name__ == DUMMY_TYPED_DICT_NAME
 
 
-def shrink_typed_dict_types(typed_dicts: List[type], max_typed_dict_size: int) -> type:
+def shrink_typed_dict_types(typed_dicts: List[type], max_typed_dict_size: int
+    ) ->type:
     """Shrink a list of TypedDicts into one with the required fields and the optional fields.
     Required fields are keys that appear as a required field in all the TypedDicts.
     Optional fields are those that appear as a required field in only some
     of the TypedDicts or appear as a optional field in even one TypedDict.
     If the same key has multiple value types, then its value is the Union of the value types.
     """
-    num_typed_dicts = len(typed_dicts)
-    key_value_types_dict = defaultdict(list)
-    existing_optional_fields = []
+    if not typed_dicts:
+        return make_typed_dict()
+    
+    # Collect all field information from all TypedDicts
+    all_required_fields = {}  # field_name -> list of types
+    all_optional_fields = {}  # field_name -> list of types
+    all_field_names = set()
+    
+    typed_dict_fields = []  # List of (required_fields, optional_fields) for each TypedDict
+    
     for typed_dict in typed_dicts:
         required_fields, optional_fields = field_annotations(typed_dict)
-        for key, value_type in required_fields.items():
-            key_value_types_dict[key].append(value_type)
-        existing_optional_fields.extend(optional_fields.items())
-
-    required_fields = {
-        key: value_types
-        for key, value_types in key_value_types_dict.items()
-        if len(value_types) == num_typed_dicts
-    }
-    optional_fields = defaultdict(list)
-    for key, value_types in key_value_types_dict.items():
-        if len(value_types) != num_typed_dicts:
-            optional_fields[key] = value_types
-    for key, value_type in existing_optional_fields:
-        optional_fields[key].append(value_type)
-
-    if len(required_fields) + len(optional_fields) > max_typed_dict_size:
-        value_type = shrink_types(
-            list(
-                chain.from_iterable(
-                    chain(required_fields.values(), optional_fields.values())
-                )
-            ),
-            max_typed_dict_size,
-        )
-        return Dict[str, value_type]
-    required_fields = {
-        key: shrink_types(list(value_types), max_typed_dict_size)
-        for key, value_types in required_fields.items()
-    }
-    optional_fields = {
-        key: shrink_types(list(value_types), max_typed_dict_size)
-        for key, value_types in optional_fields.items()
-    }
+        typed_dict_fields.append((required_fields, optional_fields))
+        
+        # Track all field names and their types
+        for field_name, field_type in required_fields.items():
+            all_field_names.add(field_name)
+            if field_name not in all_required_fields:
+                all_required_fields[field_name] = []
+            all_required_fields[field_name].append(field_type)
+        
+        for field_name, field_type in optional_fields.items():
+            all_field_names.add(field_name)
+            if field_name not in all_optional_fields:
+                all_optional_fields[field_name] = []
+            all_optional_fields[field_name].append(field_type)
+    
+    # Determine final required and optional fields
+    final_required_fields = {}
+    final_optional_fields = {}
+    
+    for field_name in all_field_names:
+        # Count how many TypedDicts have this field as required
+        required_count = sum(1 for req_fields, _ in typed_dict_fields if field_name in req_fields)
+        
+        # A field is required only if it appears as required in ALL TypedDicts
+        if required_count == len(typed_dicts):
+            # Collect all types for this field (from required fields only since it's required in all)
+            field_types = all_required_fields.get(field_name, [])
+            # Remove duplicates while preserving order
+            unique_types = []
+            for typ in field_types:
+                if not any(types_equal(typ, existing) for existing in unique_types):
+                    unique_types.append(typ)
+            
+            if len(unique_types) == 1:
+                final_required_fields[field_name] = unique_types[0]
+            else:
+                final_required_fields[field_name] = Union[tuple(unique_types)]
+        else:
+            # Field is optional - collect all types from both required and optional appearances
+            field_types = all_required_fields.get(field_name, []) + all_optional_fields.get(field_name, [])
+            # Remove duplicates while preserving order
+            unique_types = []
+            for typ in field_types:
+                if not any(types_equal(typ, existing) for existing in unique_types):
+                    unique_types.append(typ)
+            
+            if len(unique_types) == 1:
+                final_optional_fields[field_name] = unique_types[0]
+            else:
+                final_optional_fields[field_name] = Union[tuple(unique_types)]
+    
     return make_typed_dict(
-        required_fields=required_fields, optional_fields=optional_fields
+        required_fields=final_required_fields,
+        optional_fields=final_optional_fields
     )
 
 
