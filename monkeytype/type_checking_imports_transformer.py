@@ -168,22 +168,21 @@ class RemoveImportsTransformer(CSTTransformer):
         super().__init__()
         self.import_items_to_be_removed = import_items_to_be_removed
 
-    def leave_Import(
-        self, original_node: Import, updated_node: Import
-    ) -> Union[
-        BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel
-    ]:
+    def leave_Import(self, original_node: Import, updated_node: Import) ->Union[
+        BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel]:
+        """TODO: Implement this function"""
         names_to_keep = []
+    
         for name in updated_node.names:
-            module_name = name.evaluated_name
+            module_name = name.name.value
             found = False
             for import_item in self.import_items_to_be_removed:
-                if import_item.module_name == module_name:
+                if import_item.module_name == module_name and import_item.obj_name is None:
                     found = True
                     break
             if not found:
                 names_to_keep.append(name.with_changes(comma=MaybeSentinel.DEFAULT))
-
+    
         if not names_to_keep:
             return RemoveFromParent()
         else:
