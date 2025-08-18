@@ -428,14 +428,21 @@ class RewriteLargeUnion(TypeRewriter):
 
     def _rewrite_to_tuple(self, union):
         """Union[Tuple[V, ..., V], Tuple[V, ..., V], ...] -> Tuple[V, ...]"""
-        value_type = None
-        for t in union.__args__:
-            if not is_generic_of(t, Tuple):
-                return None
-            value_type = value_type or t.__args__[0]
-            if not all(vt is value_type for vt in t.__args__):
-                return None
-        return Tuple[value_type, ...]
+        args = union.__args__
+    
+        # Check if all arguments are Tuple types
+        if not all(is_generic_of(arg, Tuple) for arg in args):
+            return None
+    
+        # Get the first tuple's arguments as reference
+        first_tuple_args = args[0].__args__
+    
+        # Check if all tuples have the same argument structure
+        if not all(arg.__args__ == first_tuple_args for arg in args):
+            return None
+    
+        # Return a single Tuple with the common arguments
+        return Tuple[first_tuple_args]
 
     def rewrite_Union(self, union):
         if len(union.__args__) <= self.max_union_len:
