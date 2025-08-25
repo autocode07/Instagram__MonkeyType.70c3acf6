@@ -1919,16 +1919,6 @@ class Api(object):
         result = []
         cursor = -1
 
-        while True:
-            next_cursor, previous_cursor, user_ids = self.GetBlocksIDsPaged(
-                cursor=cursor,
-                stringify_ids=stringify_ids)
-            result += user_ids
-            if next_cursor == 0 or next_cursor == previous_cursor:
-                break
-            else:
-                cursor = next_cursor
-
         return result
 
     def GetBlocksIDsPaged(self,
