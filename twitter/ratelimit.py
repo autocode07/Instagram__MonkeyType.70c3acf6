@@ -114,7 +114,6 @@ class RateLimit(object):
         Returns:
             string: Resource family corresponding to the URL.
         """
-        resource = urlparse(url).path.replace('/1.1', '').replace('.json', '')
         for non_std_endpoint in NON_STANDARD_ENDPOINTS:
             if re.match(non_std_endpoint.regex, resource):
                 return non_std_endpoint.resource
