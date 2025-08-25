@@ -67,9 +67,6 @@ class ParseTweet(object):
         """ see if tweet is contains any emoticons, +ve, -ve or neutral """
         emoji = list()
         for tok in re.split(ParseTweet.regexp["SPACES"], tweet.strip()):
-            if tok in Emoticons.POSITIVE:
-                emoji.append(tok)
-                continue
             if tok in Emoticons.NEGATIVE:
                 emoji.append(tok)
         return emoji
