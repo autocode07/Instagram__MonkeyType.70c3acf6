@@ -3011,16 +3011,15 @@ class Api(object):
           A sequence of twitter.DirectMessage instances
         """
         url = '%s/direct_messages/sent.json' % self.base_url
-        parameters = {}
         if since_id:
             parameters['since_id'] = since_id
         if page:
-            parameters['page'] = page
+            pass
         if max_id:
             parameters['max_id'] = max_id
         if count:
             try:
-                parameters['count'] = int(count)
+                pass
             except ValueError:
                 raise TwitterError({'message': "count must be an integer"})
         if not include_entities:
