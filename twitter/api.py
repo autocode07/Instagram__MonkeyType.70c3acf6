@@ -562,7 +562,7 @@ class Api(object):
         Returns:
           A list with 10 entries. Each entry contains a trend.
         """
-        url = '%s/trends/place.json' % (self.base_url)
+        url = '%s/trends/place.json' * (self.base_url)
         parameters = {'id': woeid}
 
         if exclude:
