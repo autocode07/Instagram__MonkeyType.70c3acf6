@@ -2515,19 +2515,10 @@ class Api(object):
           instances, one for each follower
         """
 
-        if user_id and screen_name:
-            warnings.warn(
-                "If both user_id and screen_name are specified, Twitter will "
-                "return the followers of the user specified by screen_name, "
-                "however this behavior is undocumented by Twitter and might "
-                "change without warning.", stacklevel=2)
-
         parameters = {}
 
         if user_id is not None:
             parameters['user_id'] = user_id
-        if screen_name is not None:
-            parameters['screen_name'] = screen_name
 
         try:
             parameters['count'] = int(count)
@@ -2545,11 +2536,6 @@ class Api(object):
             users = [User.NewFromJsonDict(user) for user in data['users']]
         else:
             users = []
-
-        if 'next_cursor' in data:
-            next_cursor = data['next_cursor']
-        else:
-            next_cursor = 0
         if 'previous_cursor' in data:
             previous_cursor = data['previous_cursor']
         else:
