@@ -486,55 +486,6 @@ class Api(object):
 
         return [Status.NewFromJsonDict(x) for x in data.get('statuses', '')]
 
-    def GetUsersSearch(self,
-                       term=None,
-                       page=1,
-                       count=20,
-                       include_entities=None):
-        """Return twitter user search results for a given term.
-
-        Args:
-          term:
-            Term to search by.
-          page:
-            Page of results to return. Default is 1
-            [Optional]
-          count:
-            Number of results to return.  Default is 20
-            [Optional]
-          include_entities:
-            If True, each tweet will include a node called "entities,".
-            This node offers a variety of metadata about the tweet in a
-            discrete structure, including: user_mentions, urls, and hashtags.
-            [Optional]
-
-        Returns:
-          A sequence of twitter.User instances, one for each message containing
-          the term
-        """
-        # Build request parameters
-        parameters = {}
-
-        if term is not None:
-            parameters['q'] = term
-
-        if page != 1:
-            parameters['page'] = page
-
-        if include_entities:
-            parameters['include_entities'] = 1
-
-        try:
-            parameters['count'] = int(count)
-        except ValueError:
-            raise TwitterError({'message': "count must be an integer"})
-
-        # Make and send requests
-        url = '%s/users/search.json' % self.base_url
-        resp = self._RequestUrl(url, 'GET', data=parameters)
-        data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
-        return [User.NewFromJsonDict(x) for x in data]
-
     def GetTrendsCurrent(self, exclude=None):
         """Get the current top trending topics (global)
 
@@ -890,34 +841,6 @@ class Api(object):
         data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
 
         return data
-
-    def DestroyStatus(self, status_id, trim_user=False):
-        """Destroys the status specified by the required ID parameter.
-
-        The authenticating user must be the author of the specified
-        status.
-
-        Args:
-          status_id (int):
-            The numerical ID of the status you're trying to destroy.
-          trim_user (bool, optional):
-            When set to True, each tweet returned in a timeline will include
-            a user object including only the status authors numerical ID.
-
-        Returns:
-          A twitter.Status instance representing the destroyed status message
-        """
-        url = '%s/statuses/destroy/%s.json' % (self.base_url, status_id)
-
-        post_data = {
-            'id': enf_type('status_id', int, status_id),
-            'trim_user': enf_type('trim_user', bool, trim_user)
-        }
-
-        resp = self._RequestUrl(url, 'POST', data=post_data)
-        data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
-
-        return Status.NewFromJsonDict(data)
 
     def PostUpdate(self,
                    status,
@@ -1289,46 +1212,6 @@ class Api(object):
         data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
 
         return data
-
-    def UploadMediaChunked(self,
-                           media,
-                           additional_owners=None,
-                           media_category=None):
-        """Upload a media file to Twitter in multiple requests.
-
-        Args:
-            media:
-                File-like object to upload.
-            additional_owners: additional Twitter users that are allowed to use
-                The uploaded media. Should be a list of integers. Maximum
-                number of additional owners is capped at 100 by Twitter.
-            media_category:
-                Category with which to identify media upload. Only use with Ads
-                API & video files.
-
-        Returns:
-            media_id:
-                ID of the uploaded media returned by the Twitter API. Raises if
-                unsuccesful.
-        """
-
-        media_id, media_fp, filename = self._UploadMediaChunkedInit(media=media,
-                                                                    additional_owners=additional_owners,
-                                                                    media_category=media_category)
-
-        append = self._UploadMediaChunkedAppend(media_id=media_id,
-                                                media_fp=media_fp,
-                                                filename=filename)
-
-        if not append:
-            TwitterError('Media could not be uploaded.')
-
-        data = self._UploadMediaChunkedFinalize(media_id)
-
-        try:
-            return data['media_id']
-        except KeyError:
-            raise TwitterError('Media could not be uploaded.')
 
     def PostMedia(self,
                   status,
@@ -1847,63 +1730,6 @@ class Api(object):
 
         return next_cursor, previous_cursor, result
 
-    def GetBlocks(self,
-                  skip_status=False,
-                  include_entities=False):
-        """ Fetch the sequence of all users (as twitter.User instances),
-        blocked by the currently authenticated user.
-
-        Args:
-          skip_status (bool, optional):
-            If True the statuses will not be returned in the user items.
-          include_entities (bool, optional):
-            When True, the user entities will be included.
-
-        Returns:
-          A list of twitter.User instances, one for each blocked user.
-        """
-        result = []
-        cursor = -1
-
-        while True:
-            next_cursor, previous_cursor, users = self.GetBlocksPaged(
-                cursor=cursor,
-                skip_status=skip_status,
-                include_entities=include_entities)
-            result += users
-            if next_cursor == 0 or next_cursor == previous_cursor:
-                break
-            else:
-                cursor = next_cursor
-
-        return result
-
-    def GetBlocksPaged(self,
-                       cursor=-1,
-                       skip_status=False,
-                       include_entities=False):
-        """ Fetch a page of the users (as twitter.User instances)
-        blocked by the currently authenticated user.
-
-        Args:
-          cursor (int, optional):
-            Should be set to -1 if you want the first page, thereafter denotes
-            the page of blocked users that you want to return.
-          skip_status (bool, optional):
-            If True the statuses will not be returned in the user items.
-          include_entities (bool, optional):
-            When True, the user entities will be included.
-
-        Returns:
-          next_cursor, previous_cursor, list of twitter.User instances,
-          one for each blocked user.
-        """
-        return self._GetBlocksMutesPaged(endpoint='block',
-                                         action='list',
-                                         cursor=cursor,
-                                         skip_status=skip_status,
-                                         include_entities=include_entities)
-
     def GetBlocksIDs(self,
                      stringify_ids=False):
         """Fetch the sequence of all user IDs blocked by the
@@ -2144,34 +1970,6 @@ class Api(object):
                                include_entities=include_entities,
                                skip_status=skip_status)
 
-    def DestroyBlock(self,
-                     user_id=None,
-                     screen_name=None,
-                     include_entities=True,
-                     skip_status=False):
-        """Unlocks the user specified by either user_id or screen_name.
-
-        Args:
-          user_id (int, optional)
-            The numerical ID of the user to block.
-          screen_name (str, optional):
-            The screen name of the user to block.
-          include_entities (bool, optional):
-            The entities node will not be included if set to False.
-          skip_status (bool, optional):
-            When set to False, the blocked User's statuses will not be included
-            with the returned User object.
-
-        Returns:
-          A twitter.User instance representing the blocked user.
-        """
-        return self._BlockMute(action='destroy',
-                               endpoint='block',
-                               user_id=user_id,
-                               screen_name=screen_name,
-                               include_entities=include_entities,
-                               skip_status=skip_status)
-
     def CreateMute(self,
                    user_id=None,
                    screen_name=None,
@@ -2227,44 +2025,6 @@ class Api(object):
                                screen_name=screen_name,
                                include_entities=include_entities,
                                skip_status=skip_status)
-
-    def _GetIDsPaged(self,
-                     url,
-                     user_id,
-                     screen_name,
-                     cursor,
-                     stringify_ids,
-                     count):
-        """
-        This is the lowest level paging logic for fetching IDs. It is used
-        solely by GetFollowerIDsPaged and GetFriendIDsPaged. It is not intended
-        for other use.
-
-        See GetFollowerIDsPaged or GetFriendIDsPaged for an explanation of the
-        input arguments.
-        """
-        result = []
-
-        parameters = {}
-        if user_id is not None:
-            parameters['user_id'] = user_id
-        if screen_name is not None:
-            parameters['screen_name'] = screen_name
-        if count is not None:
-            parameters['count'] = count
-        parameters['stringify_ids'] = stringify_ids
-        parameters['cursor'] = cursor
-
-        resp = self._RequestUrl(url, 'GET', data=parameters)
-        data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
-
-        if 'ids' in data:
-            result.extend([x for x in data['ids']])
-
-        next_cursor = data.get('next_cursor', 0)
-        previous_cursor = data.get('previous_cursor', 0)
-
-        return next_cursor, previous_cursor, result
 
     def GetFollowerIDsPaged(self,
                             user_id=None,
@@ -2388,49 +2148,6 @@ class Api(object):
                 cursor = next_cursor
 
         return result
-
-    def GetFollowerIDs(self,
-                       user_id=None,
-                       screen_name=None,
-                       cursor=None,
-                       stringify_ids=False,
-                       count=None,
-                       total_count=None):
-        """Returns a list of twitter user id's for every person
-        that is following the specified user.
-
-        Args:
-          user_id:
-            The id of the user to retrieve the id list for. [Optional]
-          screen_name:
-            The screen_name of the user to retrieve the id list for. [Optional]
-          cursor:
-            Specifies the Twitter API Cursor location to start at.
-            Note: there are pagination limits. [Optional]
-          stringify_ids:
-            if True then twitter will return the ids as strings instead of
-            integers. [Optional]
-          count:
-            The number of user id's to retrieve per API request. Please be aware
-            that this might get you rate-limited if set to a small number.
-            By default Twitter will retrieve 5000 UIDs per call. [Optional]
-          total_count:
-            The total amount of UIDs to retrieve. Good if the account has many
-            followers and you don't want to get rate limited. The data returned
-            might contain more UIDs if total_count is not a multiple of count
-            (5000 by default). [Optional]
-
-        Returns:
-          A list of integers, one for each user id.
-        """
-        url = '%s/followers/ids.json' % self.base_url
-        return self._GetFriendFollowerIDs(url=url,
-                                          user_id=user_id,
-                                          screen_name=screen_name,
-                                          cursor=cursor,
-                                          stringify_ids=stringify_ids,
-                                          count=count,
-                                          total_count=total_count)
 
     def GetFriendIDs(self,
                      user_id=None,
@@ -3358,40 +3075,6 @@ class Api(object):
 
         return result
 
-    def CreateFavorite(self,
-                       status=None,
-                       status_id=None,
-                       include_entities=True):
-        """Favorites the specified status object or id as the authenticating user.
-
-        Returns the favorite status when successful.
-
-        Args:
-          status_id (int, optional):
-            The id of the twitter status to mark as a favorite.
-          status (twitter.Status, optional):
-            The twitter.Status object to mark as a favorite.
-          include_entities (bool, optional):
-            The entities node will be omitted when set to False.
-
-        Returns:
-          A twitter.Status instance representing the newly-marked favorite.
-        """
-        url = '%s/favorites/create.json' % self.base_url
-        data = {}
-        if status_id:
-            data['id'] = status_id
-        elif status:
-            data['id'] = status.id
-        else:
-            raise TwitterError({'message': "Specify status_id or status"})
-        data['include_entities'] = enf_type('include_entities', bool, include_entities)
-
-        resp = self._RequestUrl(url, 'POST', data=data)
-        data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
-
-        return Status.NewFromJsonDict(data)
-
     def DestroyFavorite(self,
                         status=None,
                         status_id=None,
@@ -3565,32 +3248,6 @@ class Api(object):
                 'owner_screen_name must be passed.')})
 
         return parameters
-
-    def CreateList(self, name, mode=None, description=None):
-        """Creates a new list with the give name for the authenticated user.
-
-        Args:
-          name (str):
-            New name for the list
-          mode (str, optional):
-            'public' or 'private'. Defaults to 'public'.
-          description (str, optional):
-            Description of the list.
-
-        Returns:
-          twitter.list.List: A twitter.List instance representing the new list
-        """
-        url = '%s/lists/create.json' % self.base_url
-        parameters = {'name': name}
-        if mode is not None:
-            parameters['mode'] = mode
-        if description is not None:
-            parameters['description'] = description
-
-        resp = self._RequestUrl(url, 'POST', data=parameters)
-        data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
-
-        return List.NewFromJsonDict(data)
 
     def DestroyList(self,
                     owner_screen_name=False,
@@ -4323,66 +3980,6 @@ class Api(object):
 
         return result
 
-    def UpdateProfile(self,
-                      name=None,
-                      profileURL=None,
-                      location=None,
-                      description=None,
-                      profile_link_color=None,
-                      include_entities=False,
-                      skip_status=False):
-        """Update's the authenticated user's profile data.
-
-        Args:
-          name:
-            Full name associated with the profile.
-            Maximum of 20 characters. [Optional]
-          profileURL:
-            URL associated with the profile.
-            Will be prepended with "http://" if not present.
-            Maximum of 100 characters. [Optional]
-          location:
-            The city or country describing where the user of the account is located.
-            The contents are not normalized or geocoded in any way.
-            Maximum of 30 characters. [Optional]
-          description:
-            A description of the user owning the account.
-            Maximum of 160 characters. [Optional]
-          profile_link_color:
-            hex value of profile color theme. formated without '#' or '0x'. Ex:  FF00FF
-            [Optional]
-          include_entities:
-            The entities node will be omitted when set to False.
-            [Optional]
-          skip_status:
-            When set to either True, t or 1 then statuses will not be included
-            in the returned user objects. [Optional]
-
-        Returns:
-          A twitter.User instance representing the modified user.
-        """
-        url = '%s/account/update_profile.json' % (self.base_url)
-        data = {}
-        if name:
-            data['name'] = name
-        if profileURL:
-            data['url'] = profileURL
-        if location:
-            data['location'] = location
-        if description:
-            data['description'] = description
-        if profile_link_color:
-            data['profile_link_color'] = profile_link_color
-        if include_entities:
-            data['include_entities'] = include_entities
-        if skip_status:
-            data['skip_status'] = skip_status
-
-        resp = self._RequestUrl(url, 'POST', data=data)
-        data = self._ParseAndCheckTwitter(resp.content.decode('utf-8'))
-
-        return User.NewFromJsonDict(data)
-
     def UpdateBackgroundImage(self,
                               image,
                               tile=False,
@@ -4718,22 +4315,6 @@ class Api(object):
         self._request_headers['X-Twitter-Client-URL'] = url
         self._request_headers['X-Twitter-Client-Version'] = version
 
-    def SetSource(self, source):
-        """Suggest the "from source" value to be displayed on the Twitter web site.
-
-        The value of the 'source' parameter must be first recognized by
-        the Twitter server.
-
-        New source values are authorized on a case by case basis by the
-        Twitter development team.
-
-        Args:
-          source:
-            The source name as a string.  Will be sent to the server as
-            the 'source' parameter.
-        """
-        self._default_params['source'] = source
-
     def InitializeRateLimit(self):
         """ Make a call to the Twitter API to get the rate limit
         status for the currently authenticated user or application.
@@ -4753,25 +4334,6 @@ class Api(object):
 
         self.sleep_on_rate_limit = _sleep
         self.rate_limit = RateLimit(**data)
-
-    def CheckRateLimit(self, url):
-        """ Checks a URL to see the rate limit status for that endpoint.
-
-        Args:
-            url (str):
-                URL to check against the current rate limits.
-
-        Returns:
-            namedtuple: EndpointRateLimit namedtuple.
-
-        """
-        if not self.rate_limit.__dict__.get('resources', None):
-            self.InitializeRateLimit()
-
-        if url:
-            limit = self.rate_limit.get_limit(url)
-
-        return limit
 
     def _BuildUrl(self, url, path_elements=None, extra_params=None):
         # Break url into constituent parts
@@ -4862,25 +4424,6 @@ class Api(object):
         self._CheckForTwitterError(data)
         return data
 
-    @staticmethod
-    def _CheckForTwitterError(data):
-        """Raises a TwitterError if twitter returns an error message.
-
-        Args:
-            data (dict):
-                A python dict created from the Twitter json response
-
-        Raises:
-            (twitter.TwitterError): TwitterError wrapping the twitter error
-            message if one exists.
-        """
-        # Twitter errors are relatively unlikely, so it is faster
-        # to check first, rather than try and catch the exception
-        if 'error' in data:
-            raise TwitterError(data['error'])
-        if 'errors' in data:
-            raise TwitterError(data['errors'])
-
     def _RequestChunkedUpload(self, url, headers, data):
         try:
             return requests.post(
@@ -4892,65 +4435,6 @@ class Api(object):
             )
         except requests.RequestException as e:
             raise TwitterError(str(e))
-
-    def _RequestUrl(self, url, verb, data=None, json=None):
-        """Request a url.
-
-        Args:
-            url:
-                The web location we want to retrieve.
-            verb:
-                Either POST or GET.
-            data:
-                A dict of (str, unicode) key/value pairs.
-
-        Returns:
-            A JSON object.
-        """
-        if not self.__auth:
-            raise TwitterError("The twitter.Api instance must be authenticated.")
-
-        if url and self.sleep_on_rate_limit:
-            limit = self.CheckRateLimit(url)
-
-            if limit.remaining == 0:
-                try:
-                    time.sleep(max(int(limit.reset - time.time()) + 2, 0))
-                except ValueError:
-                    pass
-        if not data:
-            data = {}
-
-        if verb == 'POST':
-            if data:
-                if 'media_ids' in data:
-                    url = self._BuildUrl(url, extra_params={'media_ids': data['media_ids']})
-                    resp = requests.post(url, data=data, auth=self.__auth, timeout=self._timeout)
-                elif 'media' in data:
-                    resp = requests.post(url, files=data, auth=self.__auth, timeout=self._timeout)
-                else:
-                    resp = requests.post(url, data=data, auth=self.__auth, timeout=self._timeout)
-            elif json:
-                resp = requests.post(url, json=json, auth=self.__auth, timeout=self._timeout)
-            else:
-                resp = 0  # POST request, but without data or json
-
-        elif verb == 'GET':
-            data['tweet_mode'] = self.tweet_mode
-            url = self._BuildUrl(url, extra_params=data)
-            resp = requests.get(url, auth=self.__auth, timeout=self._timeout)
-
-        else:
-            resp = 0  # if not a POST or GET request
-
-        if url and self.rate_limit:
-            limit = resp.headers.get('x-rate-limit-limit', 0)
-            remaining = resp.headers.get('x-rate-limit-remaining', 0)
-            reset = resp.headers.get('x-rate-limit-reset', 0)
-
-            self.rate_limit.set_limit(url, limit, remaining, reset)
-
-        return resp
 
     def _RequestStream(self, url, verb, data=None):
         """Request a stream of data.
@@ -4980,4 +4464,4 @@ class Api(object):
                                     timeout=self._timeout)
             except requests.RequestException as e:
                 raise TwitterError(str(e))
-        return 0  # if not a POST or GET request
+        return 0
