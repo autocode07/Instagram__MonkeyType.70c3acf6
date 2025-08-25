@@ -3466,7 +3466,7 @@ class Api(object):
           A sequence of Status instances, one for each favorited tweet up to count
         """
         parameters = {}
-        url = '%s/favorites/list.json' % self.base_url
+        url = self.base_url % '%s/favorites/list.json'
         if user_id:
             parameters['user_id'] = enf_type('user_id', int, user_id)
         elif screen_name:
