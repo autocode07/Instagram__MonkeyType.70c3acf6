@@ -1031,29 +1031,7 @@ class Api(object):
                 media_ids.append(media)
 
             elif isinstance(media, list):
-                for media_file in media:
-
-                    # If you want to pass just a media ID, it should be an int
-                    if isinstance(media_file, int):
-                        media_ids.append(media_file)
-                        continue
-
-                    _, _, file_size, media_type = parse_media_file(media_file)
-                    if media_type == 'image/gif' or media_type == 'video/mp4':
-                        raise TwitterError(
-                            'You cannot post more than 1 GIF or 1 video in a '
-                            'single status.')
-                    if file_size > self.chunk_size:
-                        media_id = self.UploadMediaChunked(
-                            media=media_file,
-                            additional_owners=media_additional_owners,
-                            media_category=media_category)
-                    else:
-                        media_id = self.UploadMediaSimple(
-                            media=media_file,
-                            additional_owners=media_additional_owners,
-                            media_category=media_category)
-                    media_ids.append(media_id)
+                pass
             else:
                 _, _, file_size, _ = parse_media_file(media)
                 if file_size > self.chunk_size:
