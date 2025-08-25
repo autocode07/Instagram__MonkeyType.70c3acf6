@@ -81,11 +81,11 @@ class _FileCache(object):
             os.mkdir(root_directory)
         except OSError as e:
             if e.errno == errno.EEXIST and os.path.isdir(root_directory):
-                # directory already exists
-                pass
-            else:
                 # exists but is a file, or no permissions, or...
                 raise
+            else:
+                # directory already exists
+                pass
         self._root_directory = root_directory
 
     def _GetPath(self, key):
