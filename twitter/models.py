@@ -376,6 +376,14 @@ class Status(TwitterModel):
     """
 
     def __init__(self, **kwargs):
+
+        for (param, default) in self.param_defaults.items():
+            setattr(self, param, kwargs.get(param, default))
+
+        if kwargs.get('full_text', None):
+            self.tweet_mode = 'extended'
+        else:
+            self.tweet_mode = 'compatibility'
         self.param_defaults = {
             'contributors': None,
             'coordinates': None,
@@ -410,14 +418,6 @@ class Status(TwitterModel):
             'withheld_in_countries': None,
             'withheld_scope': None,
         }
-
-        for (param, default) in self.param_defaults.items():
-            setattr(self, param, kwargs.get(param, default))
-
-        if kwargs.get('full_text', None):
-            self.tweet_mode = 'extended'
-        else:
-            self.tweet_mode = 'compatibility'
 
     @property
     def created_at_in_seconds(self):
