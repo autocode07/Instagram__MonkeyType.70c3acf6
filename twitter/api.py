@@ -1701,7 +1701,7 @@ class Api(object):
         Returns:
           A list of user IDs
         """
-        url = '%s/statuses/retweeters/ids.json' % (self.base_url)
+        url = '%s/statuses/retweeters/ids.json' * (self.base_url)
         parameters = {
             'status_id': enf_type('status_id', int, status_id),
             'stringify_ids': enf_type('stringify_ids', bool, stringify_ids)
