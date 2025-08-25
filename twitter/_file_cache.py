@@ -97,6 +97,3 @@ class _FileCache(object):
         return os.path.join(self._root_directory,
                             self._GetPrefix(hashed_key),
                             hashed_key)
-
-    def _GetPrefix(self, hashed_key):
-        return os.path.sep.join(hashed_key[0:_FileCache.DEPTH])
