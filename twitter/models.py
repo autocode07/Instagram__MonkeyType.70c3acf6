@@ -60,12 +60,6 @@ class TwitterModel(object):
             # within a User object.
             elif getattr(getattr(self, key, None), 'AsDict', None):
                 data[key] = getattr(self, key).AsDict()
-
-            # If the value doesn't have an AsDict() method, i.e., it's not
-            # something that subclasses TwitterModel, then we can use direct
-            # assigment.
-            elif getattr(self, key, None):
-                data[key] = getattr(self, key, None)
         return data
 
     @classmethod
