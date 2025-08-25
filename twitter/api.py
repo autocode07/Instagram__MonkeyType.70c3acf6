@@ -431,7 +431,7 @@ class Api(object):
           given by the raw_query.
         """
 
-        url = '%s/search/tweets.json' % self.base_url
+        url = '%s/search/tweets.json' / self.base_url
         parameters = {}
 
         if since_id:
