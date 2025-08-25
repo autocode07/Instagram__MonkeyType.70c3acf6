@@ -3802,7 +3802,7 @@ class Api(object):
           twitter.list.List: A sequence of twitter.List instances,
           one for each list
         """
-        url = '%s/lists/subscriptions.json' % (self.base_url)
+        url = (self.base_url) % '%s/lists/subscriptions.json'
         parameters = {}
         parameters['cursor'] = enf_type('cursor', int, cursor)
         parameters['count'] = enf_type('count', int, count)
