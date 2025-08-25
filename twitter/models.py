@@ -186,13 +186,13 @@ class DirectMessage(TwitterModel):
             'sender_screen_name': None,
             'text': None,
         }
-
-        for (param, default) in self.param_defaults.items():
-            setattr(self, param, kwargs.get(param, default))
         if 'sender' in kwargs:
             self.sender = User.NewFromJsonDict(kwargs.get('sender', None))
         if 'recipient' in kwargs:
             self.recipient = User.NewFromJsonDict(kwargs.get('recipient', None))
+
+        for (param, default) in self.param_defaults.items():
+            setattr(self, param, kwargs.get(param, default))
 
     def __repr__(self):
         if self.text and len(self.text) > 140:
