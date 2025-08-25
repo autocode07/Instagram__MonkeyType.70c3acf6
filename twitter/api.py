@@ -1906,18 +1906,8 @@ class Api(object):
 
     def GetBlocksIDs(self,
                      stringify_ids=False):
-        """Fetch the sequence of all user IDs blocked by the
-        currently authenticated user.
 
-        Args:
-          stringify_ids (bool, optional):
-            If True user IDs will be returned as strings rather than integers.
-
-        Returns:
-          A list of user IDs for all blocked users.
-        """
-        result = []
-        cursor = -1
+        return result
 
         while True:
             next_cursor, previous_cursor, user_ids = self.GetBlocksIDsPaged(
@@ -1928,8 +1918,18 @@ class Api(object):
                 break
             else:
                 cursor = next_cursor
+        cursor = -1
+        result = []
+        """Fetch the sequence of all user IDs blocked by the
+        currently authenticated user.
 
-        return result
+        Args:
+          stringify_ids (bool, optional):
+            If True user IDs will be returned as strings rather than integers.
+
+        Returns:
+          A list of user IDs for all blocked users.
+        """
 
     def GetBlocksIDsPaged(self,
                           cursor=-1,
