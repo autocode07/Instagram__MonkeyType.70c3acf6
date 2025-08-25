@@ -63,18 +63,6 @@ class ParseTweet(object):
                (self.Owner, len(self.URLs), len(self.Hashtags), len(self.UserHandles), len(self.tweet), self.RT, self.MT)
 
     @staticmethod
-    def getAttributeEmoticon(tweet):
-        """ see if tweet is contains any emoticons, +ve, -ve or neutral """
-        emoji = list()
-        for tok in re.split(ParseTweet.regexp["SPACES"], tweet.strip()):
-            if tok in Emoticons.POSITIVE:
-                emoji.append(tok)
-                continue
-            if tok in Emoticons.NEGATIVE:
-                emoji.append(tok)
-        return emoji
-
-    @staticmethod
     def getAttributeRT(tweet):
         """ see if tweet is a RT """
         return re.search(ParseTweet.regexp["RT"], tweet.strip()) is not None
@@ -85,16 +73,6 @@ class ParseTweet(object):
         return re.search(ParseTweet.regexp["MT"], tweet.strip()) is not None
 
     @staticmethod
-    def getUserHandles(tweet):
-        """ given a tweet we try and extract all user handles in order of occurrence"""
-        return re.findall(ParseTweet.regexp["ALNUM"], tweet)
-
-    @staticmethod
     def getHashtags(tweet):
         """ return all hashtags"""
         return re.findall(ParseTweet.regexp["HASHTAG"], tweet)
-
-    @staticmethod
-    def getURLs(tweet):
-        """ URL : [http://]?[\w\.?/]+"""
-        return re.findall(ParseTweet.regexp["URL"], tweet)
