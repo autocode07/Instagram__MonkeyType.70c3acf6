@@ -1970,17 +1970,6 @@ class Api(object):
         result = []
         cursor = -1
 
-        while True:
-            next_cursor, previous_cursor, users = self.GetMutesPaged(
-                cursor=cursor,
-                skip_status=skip_status,
-                include_entities=include_entities)
-            result += users
-            if next_cursor == 0 or next_cursor == previous_cursor:
-                break
-            else:
-                cursor = next_cursor
-
         return result
 
     def GetMutesPaged(self,
