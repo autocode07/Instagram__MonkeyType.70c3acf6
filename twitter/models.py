@@ -371,7 +371,7 @@ class User(TwitterModel):
             return super(cls, cls).NewFromJsonDict(data=data)
 
 
-class Status(TwitterModel):
+class Status():
     """A class representing the Status structure used by the twitter API.
     """
 
