@@ -815,24 +815,31 @@ class FunctionDefinition:
         )
 
 
-def get_updated_definition(
-    func: Callable[..., Any],
-    traces: Iterable[CallTrace],
-    max_typed_dict_size: int,
-    rewriter: Optional[TypeRewriter] = None,
-    existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
-) -> FunctionDefinition:
+def get_updated_definition(func: Callable[..., Any], traces: Iterable[
+    CallTrace], max_typed_dict_size: int, rewriter: Optional[TypeRewriter]=
+    None, existing_annotation_strategy: ExistingAnnotationStrategy=
+    ExistingAnnotationStrategy.REPLICATE) ->FunctionDefinition:
     """Update the definition for func using the types collected in traces."""
-    if rewriter is None:
-        rewriter = NoOpRewriter()
-    arg_types, return_type, yield_type = shrink_traced_types(
-        traces, max_typed_dict_size
-    )
-    arg_types = {name: rewriter.rewrite(typ) for name, typ in arg_types.items()}
-    if return_type is not None:
-        return_type = rewriter.rewrite(return_type)
-    if yield_type is not None:
-        yield_type = rewriter.rewrite(yield_type)
+    # Extract and shrink types from traces
+    arg_types, return_type, yield_type = shrink_traced_types(traces, max_typed_dict_size)
+    
+    # Apply rewriter if provided
+    if rewriter is not None:
+        # Rewrite argument types
+        rewritten_arg_types = {}
+        for name, typ in arg_types.items():
+            rewritten_arg_types[name] = rewriter.rewrite(typ)
+        arg_types = rewritten_arg_types
+        
+        # Rewrite return type if present
+        if return_type is not None:
+            return_type = rewriter.rewrite(return_type)
+            
+        # Rewrite yield type if present
+        if yield_type is not None:
+            yield_type = rewriter.rewrite(yield_type)
+    
+    # Create and return the function definition
     return FunctionDefinition.from_callable_and_traced_types(
         func, arg_types, return_type, yield_type, existing_annotation_strategy
     )
