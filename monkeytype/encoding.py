@@ -37,16 +37,10 @@ logger = logging.getLogger(__name__)
 TypeDict = Dict[str, Any]
 
 
-def typed_dict_to_dict(typ: type) -> TypeDict:
-    elem_types: Dict[str, Any] = {}
-    for k, v in typ.__annotations__.items():
-        elem_types[k] = type_to_dict(v)
-    return {
-        "module": typ.__module__,
-        "qualname": typ.__qualname__,
-        "elem_types": elem_types,
-        "is_typed_dict": True,
-    }
+def typed_dict_from_dict(d: TypeDict) -> type:
+    return TypedDict(
+        d["qualname"], {k: type_from_dict(v) for k, v in d["elem_types"].items()}
+    )
 
 
 def type_to_dict(typ: type) -> TypeDict:
