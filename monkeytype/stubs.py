@@ -230,8 +230,6 @@ def shrink_traced_types(
     for t in traces:
         for arg, typ in t.arg_types.items():
             arg_types[arg].add(typ)
-        if t.return_type is not None:
-            return_types.add(t.return_type)
         if t.yield_type is not None:
             yield_types.add(t.yield_type)
     shrunken_arg_types = {
