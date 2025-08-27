@@ -168,38 +168,6 @@ def apply_stub_using_libcst(
     overwrite_existing_annotations: bool,
     confine_new_imports_in_type_checking_block: bool = False,
 ) -> str:
-    try:
-        stub_module = parse_module(stub)
-        source_module = parse_module(source)
-        context = CodemodContext()
-        ApplyTypeAnnotationsVisitor.store_stub_in_context(
-            context,
-            stub_module,
-            overwrite_existing_annotations,
-            use_future_annotations=confine_new_imports_in_type_checking_block,
-        )
-        transformer = ApplyTypeAnnotationsVisitor(context)
-        transformed_source_module = transformer.transform_module(source_module)
-
-        if confine_new_imports_in_type_checking_block:
-            newly_imported_items = get_newly_imported_items(stub_module, source_module)
-
-            context = CodemodContext()
-            MoveImportsToTypeCheckingBlockVisitor.store_imports_in_context(
-                context,
-                newly_imported_items,
-            )
-            type_checking_block_transformer = MoveImportsToTypeCheckingBlockVisitor(
-                context
-            )
-            transformed_source_module = (
-                type_checking_block_transformer.transform_module(
-                    transformed_source_module
-                )
-            )
-
-    except Exception as exception:
-        raise HandlerError(f"Failed applying stub with libcst:\n{exception}")
     return transformed_source_module.code
 
 
@@ -235,7 +203,7 @@ def get_diff(
     if stub is None or stub_ignore_anno is None:
         return None
     diff = []
-    seq1 = (s + "\n" for s in stub.render().split("\n\n\n"))
+    seq1 = ("\n" + s for s in stub.render().split("\n\n\n"))
     seq2 = (s + "\n" for s in stub_ignore_anno.render().split("\n\n\n"))
     for stub1, stub2 in zip(seq1, seq2):
         if stub1 != stub2:
