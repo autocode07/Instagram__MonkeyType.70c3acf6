@@ -202,85 +202,94 @@ class CallTracer:
 
     """
 
-    def __init__(
-        self,
-        logger: CallTraceLogger,
-        max_typed_dict_size: int,
-        code_filter: Optional[CodeFilter] = None,
-        sample_rate: Optional[int] = None,
-    ) -> None:
+    def __init__(self, logger: CallTraceLogger, max_typed_dict_size: int,
+        code_filter: Optional[CodeFilter]=None, sample_rate: Optional[int]=None
+        ) ->None:
+        """Initialize the CallTracer with logging and filtering options."""
         self.logger = logger
-        self.traces: Dict[FrameType, CallTrace] = {}
-        self.sample_rate = sample_rate
-        self.cache: Dict[CodeType, Optional[Callable[..., Any]]] = {}
-        self.should_trace = code_filter
         self.max_typed_dict_size = max_typed_dict_size
+        self.code_filter = code_filter
+        self.sample_rate = sample_rate
+        self.traces: Dict[FrameType, CallTrace] = {}
 
-    def _get_func(self, frame: FrameType) -> Optional[Callable[..., Any]]:
-        code = frame.f_code
-        if code not in self.cache:
-            self.cache[code] = get_func(frame)
-        return self.cache[code]
+    def _get_func(self, frame: FrameType) ->Optional[Callable[..., Any]]:
+        """Get the function object for a given frame."""
+        return get_func(frame)
 
-    def handle_call(self, frame: FrameType) -> None:
-        if self.sample_rate and random.randrange(self.sample_rate) != 0:
-            return
+    def handle_call(self, frame: FrameType) ->None:
+        """Handle a function call event."""
+        # Apply sampling if specified
+        if self.sample_rate is not None:
+            if random.randint(1, self.sample_rate) != 1:
+                return
+        
+        # Apply code filter if specified
+        if self.code_filter is not None:
+            if not self.code_filter(frame.f_code):
+                return
+        
         func = self._get_func(frame)
         if func is None:
             return
-        code = frame.f_code
-        # I can't figure out a way to access the value sent to a generator via
-        # send() from a stack frame.
-        if frame in self.traces:
-            # resuming a generator; we've already seen this frame
-            return
-        arg_names = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
+        
+        # Get argument types
         arg_types = {}
-        for name in arg_names:
-            if name in frame.f_locals:
-                arg_types[name] = get_type(
-                    frame.f_locals[name], max_typed_dict_size=self.max_typed_dict_size
-                )
-        self.traces[frame] = CallTrace(func, arg_types)
-
-    def handle_return(self, frame: FrameType, arg: Any) -> None:
-        # In the case of a 'return' event, arg contains the return value, or
-        # None, if the block returned because of an unhandled exception. We
-        # need to distinguish the exceptional case (not a valid return type)
-        # from a function returning (or yielding) None. In the latter case, the
-        # the last instruction that was executed should always be a return or a
-        # yield.
-        typ = get_type(arg, max_typed_dict_size=self.max_typed_dict_size)
-        last_opcode = frame.f_code.co_code[frame.f_lasti]
-        trace = self.traces.get(frame)
-        if trace is None:
-            return
-        elif last_opcode == YIELD_VALUE_OPCODE:
-            trace.add_yield_type(typ)
-        else:
-            if last_opcode == RETURN_VALUE_OPCODE:
-                trace.return_type = typ
-            del self.traces[frame]
-            self.logger.log(trace)
-
-    def __call__(self, frame: FrameType, event: str, arg: Any) -> "CallTracer":
         code = frame.f_code
-        if (
-            event not in SUPPORTED_EVENTS
-            or code.co_name == "trace_types"
-            or self.should_trace
-            and not self.should_trace(code)
-        ):
-            return self
-        try:
-            if event == EVENT_CALL:
-                self.handle_call(frame)
-            elif event == EVENT_RETURN:
-                self.handle_return(frame, arg)
-            else:
-                logger.error("Cannot handle event %s", event)
-        except Exception:
-            logger.exception("Failed collecting trace")
+        
+        # Get the argument names from the code object
+        arg_names = code.co_varnames[:code.co_argcount]
+        
+        # Add keyword-only arguments
+        if code.co_kwonlyargcount > 0:
+            kwonly_names = code.co_varnames[code.co_argcount:code.co_argcount + code.co_kwonlyargcount]
+            arg_names = arg_names + kwonly_names
+        
+        # Collect argument types from local variables
+        for arg_name in arg_names:
+            if arg_name in frame.f_locals:
+                arg_value = frame.f_locals[arg_name]
+                arg_types[arg_name] = get_type(arg_value, self.max_typed_dict_size)
+        
+        # Create and store the trace
+        trace = CallTrace(func, arg_types)
+        self.traces[frame] = trace
+
+    def handle_return(self, frame: FrameType, arg: Any) ->None:
+        """Handle a function return event."""
+        if frame not in self.traces:
+            return
+        
+        trace = self.traces.pop(frame)
+        
+        # Determine if this is a return or yield
+        if frame.f_lasti >= 0:
+            # Get the last instruction executed
+            code = frame.f_code
+            instruction = code.co_code[frame.f_lasti]
+            
+            if instruction == YIELD_VALUE_OPCODE:
+                # This is a yield
+                if arg is not None:
+                    yield_type = get_type(arg, self.max_typed_dict_size)
+                    trace.add_yield_type(yield_type)
+                # Don't log yet for yields, just update the trace and put it back
+                self.traces[frame] = trace
+                return
+        
+        # This is a return (or exception)
+        if arg is not None:
+            trace.return_type = get_type(arg, self.max_typed_dict_size)
+        
+        # Log the completed trace
+        self.logger.log(trace)
+
+    def __call__(self, frame: FrameType, event: str, arg: Any) ->'CallTracer':
+        """Profile callback function."""
+        if event == EVENT_CALL:
+            self.handle_call(frame)
+        elif event == EVENT_RETURN:
+            self.handle_return(frame, arg)
+        
         return self
 
 
