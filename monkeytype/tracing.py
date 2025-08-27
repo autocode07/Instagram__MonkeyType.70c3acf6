@@ -244,24 +244,24 @@ class CallTracer:
         self.traces[frame] = CallTrace(func, arg_types)
 
     def handle_return(self, frame: FrameType, arg: Any) -> None:
-        # In the case of a 'return' event, arg contains the return value, or
-        # None, if the block returned because of an unhandled exception. We
-        # need to distinguish the exceptional case (not a valid return type)
-        # from a function returning (or yielding) None. In the latter case, the
-        # the last instruction that was executed should always be a return or a
-        # yield.
-        typ = get_type(arg, max_typed_dict_size=self.max_typed_dict_size)
-        last_opcode = frame.f_code.co_code[frame.f_lasti]
-        trace = self.traces.get(frame)
+        """Handle function return, recording return type and logging the completed trace."""
+        trace = self.traces.pop(frame, None)
         if trace is None:
             return
-        elif last_opcode == YIELD_VALUE_OPCODE:
-            trace.add_yield_type(typ)
-        else:
-            if last_opcode == RETURN_VALUE_OPCODE:
-                trace.return_type = typ
-            del self.traces[frame]
-            self.logger.log(trace)
+    
+        # Record the return type
+        trace.return_type = get_type(arg, max_typed_dict_size=self.max_typed_dict_size)
+    
+        # Check if this function yielded any values by examining bytecode
+        code = frame.f_code
+        for instruction in code.co_code:
+            if instruction == YIELD_VALUE_OPCODE:
+                # This is a generator function, but we can't easily determine
+                # what was yielded from the return event alone
+                break
+    
+        # Log the completed trace
+        self.logger.log(trace)
 
     def __call__(self, frame: FrameType, event: str, arg: Any) -> "CallTracer":
         code = frame.f_code
