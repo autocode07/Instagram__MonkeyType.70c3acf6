@@ -189,29 +189,39 @@ class RemoveImportsTransformer(CSTTransformer):
         else:
             return updated_node.with_changes(names=names_to_keep)
 
-    def leave_ImportFrom(
-        self, original_node: ImportFrom, updated_node: ImportFrom
-    ) -> Union[
-        BaseSmallStatement, FlattenSentinel[BaseSmallStatement], RemovalSentinel
-    ]:
+    def leave_ImportFrom(self, original_node: ImportFrom, updated_node: ImportFrom
+        ) ->Union[BaseSmallStatement, FlattenSentinel[BaseSmallStatement],
+        RemovalSentinel]:
+        """TODO: Implement this function"""
+        # Handle star imports (from module import *)
         if isinstance(updated_node.names, ImportStar):
+            module_name = get_absolute_module_from_package_for_import(
+                self.context if hasattr(self, 'context') else None,
+                updated_node
+            )
+            for import_item in self.import_items_to_be_removed:
+                if import_item.module_name == module_name and import_item.name == "*":
+                    return RemoveFromParent()
             return updated_node
-
+    
+        # Handle regular imports (from module import name1, name2, ...)
+        module_name = get_absolute_module_from_package_for_import(
+            self.context if hasattr(self, 'context') else None,
+            updated_node
+        )
+    
         names_to_keep = []
-        module_name = get_absolute_module_from_package_for_import(None, updated_node)
         for name in updated_node.names:
-            name_value = name.name.value
+            imported_name = name.name.value if hasattr(name, 'name') else str(name)
             found = False
             for import_item in self.import_items_to_be_removed:
-                if (
-                    import_item.module_name == module_name
-                    and import_item.obj_name == name_value
-                ):
+                if (import_item.module_name == module_name and 
+                    import_item.name == imported_name):
                     found = True
                     break
             if not found:
                 names_to_keep.append(name.with_changes(comma=MaybeSentinel.DEFAULT))
-
+    
         if not names_to_keep:
             return RemoveFromParent()
         else:
