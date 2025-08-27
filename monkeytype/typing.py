@@ -92,11 +92,6 @@ def shrink_typed_dict_types(typed_dicts: List[type], max_typed_dict_size: int) -
     num_typed_dicts = len(typed_dicts)
     key_value_types_dict = defaultdict(list)
     existing_optional_fields = []
-    for typed_dict in typed_dicts:
-        required_fields, optional_fields = field_annotations(typed_dict)
-        for key, value_type in required_fields.items():
-            key_value_types_dict[key].append(value_type)
-        existing_optional_fields.extend(optional_fields.items())
 
     required_fields = {
         key: value_types
