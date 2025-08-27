@@ -60,13 +60,16 @@ class CallTraceStoreLogger(CallTraceLogger):
     """A CallTraceLogger that stores logged traces in a CallTraceStore."""
 
     def __init__(self, store: CallTraceStore) -> None:
+        """TODO: Implement this function"""
         self.store = store
-        self.traces: List[CallTrace] = []
+        self.traces = []
 
     def log(self, trace: CallTrace) -> None:
-        if not trace.func.__module__ == "__main__":
-            self.traces.append(trace)
+        """TODO: Implement this function"""
+        self.traces.append(trace)
 
     def flush(self) -> None:
-        self.store.add(self.traces)
-        self.traces = []
+        """TODO: Implement this function"""
+        if self.traces:
+            self.store.add(self.traces)
+            self.traces = []
