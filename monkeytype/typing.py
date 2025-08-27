@@ -139,28 +139,33 @@ def shrink_types(types, max_typed_dict_size):
     Otherwise, recursively turn the anonymous TypedDicts into Dicts.
     Union will handle deduplicating types (both by equality and subtype relationships).
     """
-    types = tuple(types)
-    if len(types) == 0:
+    # Convert to list to handle generators/iterators and allow multiple passes
+    type_list = list(types)
+    
+    # Handle empty case
+    if not type_list:
         return Any
-    if all(is_anonymous_typed_dict(typ) for typ in types):
-        return shrink_typed_dict_types(types, max_typed_dict_size)
-    # Don't rewrite anonymous TypedDict to Dict if the types are all the same,
-    # such as [Tuple[TypedDict(...)], Tuple[TypedDict(...)]].
-    if all(types_equal(typ, types[0]) for typ in types[1:]):
-        return types[0]
-
-    # If they are all lists, shrink their argument types. This way, we avoid
-    # rewriting heterogeneous anonymous TypedDicts to Dict.
-    if all(is_list(typ) for typ in types):
-        annotation = shrink_types(
-            (getattr(typ, "__args__")[0] for typ in types), max_typed_dict_size
-        )
-        return List[annotation]
-
-    all_dict_types = tuple(
-        RewriteAnonymousTypedDictToDict().rewrite(typ) for typ in types
-    )
-    return Union[all_dict_types]
+    
+    # Handle single type case
+    if len(type_list) == 1:
+        return type_list[0]
+    
+    # Check if all types are anonymous TypedDicts
+    if all(is_anonymous_typed_dict(t) for t in type_list):
+        return shrink_typed_dict_types(type_list, max_typed_dict_size)
+    
+    # Otherwise, convert anonymous TypedDicts to Dict types first
+    converted_types = []
+    for t in type_list:
+        if is_anonymous_typed_dict(t):
+            # Convert anonymous TypedDict to Dict[str, Union[value_types]]
+            rewriter = RewriteAnonymousTypedDictToDict()
+            converted_types.append(rewriter.rewrite(t))
+        else:
+            converted_types.append(t)
+    
+    # Return Union of converted types
+    return Union[tuple(converted_types)]
 
 
 def make_iterator(typ):
