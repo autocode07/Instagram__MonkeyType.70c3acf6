@@ -45,10 +45,15 @@ class CallTrace:
         self.return_type = return_type
         self.yield_type = yield_type
 
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, self.__class__):
-            return self.__dict__ == other.__dict__
-        return NotImplemented
+    def __hash__(self) -> int:
+        return hash(
+            (
+                self.func,
+                frozenset(self.arg_types.items()),
+                self.return_type,
+                self.yield_type,
+            )
+        )
 
     def __repr__(self) -> str:
         return "CallTrace(%s, %s, %s, %s)" % (
