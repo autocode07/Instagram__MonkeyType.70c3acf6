@@ -105,25 +105,57 @@ def type_from_dict(d: TypeDict) -> type:
         NameLookupError if we can't reify the specified type
         InvalidTypeError if the named type isn't actually a type
     """
-    module, qualname = d["module"], d["qualname"]
+    # Handle TypedDict case
     if d.get("is_typed_dict", False):
         return typed_dict_from_dict(d)
-    if module == "builtins" and qualname in _HIDDEN_BUILTIN_TYPES:
-        typ = _HIDDEN_BUILTIN_TYPES[qualname]
-    else:
-        typ = get_name_in_module(module, qualname)
-    if not (isinstance(typ, type) or is_any(typ) or is_generic(typ)):
-        raise InvalidTypeError(
-            f"Attribute specified by '{qualname}' in module '{module}' "
-            f"is of type {type(typ)}, not type."
-        )
-    elem_type_dicts = d.get("elem_types")
-    if elem_type_dicts is not None and is_generic(typ):
-        elem_types = tuple(type_from_dict(e) for e in elem_type_dicts)
-        # mypy complains that a value of type `type` isn't indexable. That's
-        # true, but we know typ is a subtype that is indexable. Even checking
-        # with hasattr(typ, '__getitem__') doesn't help
-        typ = typ[elem_types]  # type: ignore[index]
+    
+    module = d["module"]
+    qualname = d["qualname"]
+    
+    # Handle special cases for Union and Any
+    if qualname == "Union":
+        from typing import Union
+        elem_types = d.get("elem_types", [])
+        if not elem_types:
+            # Empty union is not valid, but handle gracefully
+            raise InvalidTypeError(f"Union requires at least one type argument")
+        reconstructed_types = [type_from_dict(elem) for elem in elem_types]
+        return Union[tuple(reconstructed_types)]
+    
+    if qualname == "Any":
+        from typing import Any
+        return Any
+    
+    # Try to get the type from the module
+    try:
+        if module == "builtins" and qualname in _HIDDEN_BUILTIN_TYPES:
+            typ = _HIDDEN_BUILTIN_TYPES[qualname]
+        else:
+            typ = get_name_in_module(module, qualname)
+    except Exception as e:
+        # Re-raise with more specific error type if needed
+        raise e
+    
+    # Validate that we got a type
+    if not isinstance(typ, type) and not hasattr(typ, '__origin__'):
+        # Allow typing constructs that aren't strict types but are type-like
+        from typing import _GenericAlias
+        import sys
+        if sys.version_info >= (3, 7):
+            from typing import _BaseGenericAlias
+            if not isinstance(typ, (_GenericAlias, _BaseGenericAlias)):
+                raise InvalidTypeError(f"{qualname} is not a type")
+        else:
+            if not isinstance(typ, _GenericAlias):
+                raise InvalidTypeError(f"{qualname} is not a type")
+    
+    # Handle generic types with element types
+    elem_types = d.get("elem_types")
+    if elem_types is not None:
+        reconstructed_types = [type_from_dict(elem) for elem in elem_types]
+        if reconstructed_types:  # Only apply if we have element types
+            return typ[tuple(reconstructed_types)]
+    
     return typ
 
 
