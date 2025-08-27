@@ -745,54 +745,56 @@ class FunctionDefinition:
         )
 
     @classmethod
-    def from_callable_and_traced_types(
-        cls,
-        func: Callable[..., Any],
-        arg_types: Dict[str, type],
-        return_type: Optional[type],
-        yield_type: Optional[type],
-        existing_annotation_strategy: ExistingAnnotationStrategy = ExistingAnnotationStrategy.REPLICATE,
-    ) -> "FunctionDefinition":
+    @classmethod
+    def from_callable_and_traced_types(cls, func: Callable[..., Any], arg_types:
+        Dict[str, type], return_type: Optional[type], yield_type: Optional[type
+        ], existing_annotation_strategy: ExistingAnnotationStrategy=
+        ExistingAnnotationStrategy.REPLICATE) ->'FunctionDefinition':
+        """Create a FunctionDefinition from a callable and traced types."""
+        # Get basic function information
+        kind = FunctionKind.from_callable(func)
+        sig = inspect.Signature.from_callable(func)
+        is_async = asyncio.iscoroutinefunction(func)
+    
+        # Determine if this function has 'self' parameter
+        has_self = kind in cls._KIND_WITH_SELF
+    
+        # Update signature with argument types
+        sig = update_signature_args(sig, arg_types, has_self, existing_annotation_strategy)
+    
+        # Update signature with return and yield types
+        sig = update_signature_return(sig, return_type, yield_type, existing_annotation_strategy)
+    
+        # Handle TypedDict class stubs by rewriting types and collecting stubs
         typed_dict_class_stubs: List[ClassStub] = []
-        new_arg_types = {}
-        for name, typ in arg_types.items():
-            rewritten_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                typ, class_name_hint=name
-            )
-            new_arg_types[name] = rewritten_type
-            typed_dict_class_stubs.extend(stubs)
-
-        if return_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_")
-            return_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                return_type, class_name_hint
-            )
-            typed_dict_class_stubs.extend(stubs)
-
-        if yield_type:
-            # Replace the dot in a qualified name.
-            class_name_hint = func.__qualname__.replace(".", "_") + "Yield"
-            yield_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
-                yield_type, class_name_hint
+    
+        # Rewrite argument types and collect any TypedDict stubs
+        for param_name, param in sig.parameters.items():
+            if param.annotation is not inspect.Parameter.empty:
+                rewritten_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
+                    param.annotation, param_name
+                )
+                typed_dict_class_stubs.extend(stubs)
+                sig = sig.replace(parameters=[
+                    p.replace(annotation=rewritten_type) if p.name == param_name else p
+                    for p in sig.parameters.values()
+                ])
+    
+        # Rewrite return type and collect any TypedDict stubs
+        if sig.return_annotation is not inspect.Signature.empty:
+            rewritten_return_type, stubs = ReplaceTypedDictsWithStubs.rewrite_and_get_stubs(
+                sig.return_annotation, "return"
             )
             typed_dict_class_stubs.extend(stubs)
-
-        function = FunctionDefinition.from_callable(func)
-        signature = function.signature
-        signature = update_signature_args(
-            signature, new_arg_types, function.has_self, existing_annotation_strategy
-        )
-        signature = update_signature_return(
-            signature, return_type, yield_type, existing_annotation_strategy
-        )
+            sig = sig.replace(return_annotation=rewritten_return_type)
+    
         return FunctionDefinition(
-            function.module,
-            function.qualname,
-            function.kind,
-            signature,
-            function.is_async,
-            typed_dict_class_stubs,
+            func.__module__,
+            func.__qualname__,
+            kind,
+            sig,
+            is_async,
+            typed_dict_class_stubs
         )
 
     @property
