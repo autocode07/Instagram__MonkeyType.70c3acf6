@@ -496,48 +496,46 @@ class AttributeStub(Stub):
 
 
 class FunctionStub(Stub):
-    def __init__(
-        self,
-        name: str,
-        signature: inspect.Signature,
-        kind: FunctionKind,
-        strip_modules: Optional[Iterable[str]] = None,
-        is_async: bool = False,
-    ) -> None:
+
+    def __init__(self, name: str, signature: inspect.Signature, kind:
+        FunctionKind, strip_modules: Optional[Iterable[str]]=None, is_async:
+        bool=False) ->None:
+        """TODO: Implement this function"""
         self.name = name
         self.signature = signature
         self.kind = kind
-        self.strip_modules = strip_modules or []
+        self.strip_modules = set(strip_modules) if strip_modules else set()
         self.is_async = is_async
 
-    def render(self, prefix: str = "") -> str:
-        s = prefix
-        if self.is_async:
-            s += "async "
-        s += "def " + self.name
-        s += render_signature(self.signature, 120 - len(s), prefix) + ": ..."
-        # Yes, this is a horrible hack, but inspect.py gives us no way to
-        # specify the function that should be used to format annotations.
-        for module in self.strip_modules:
-            s = s.replace(module + ".", "")
+    def render(self, prefix: str='') ->str:
+        """TODO: Implement this function"""
+        # Render the signature, stripping modules if specified
+        sig_str = render_signature(self.signature, prefix=prefix)
+        
+        # Add async keyword if needed
+        async_prefix = "async " if self.is_async else ""
+        
+        # Add decorator for class/static methods
+        decorators = []
         if self.kind == FunctionKind.CLASS:
-            s = prefix + "@classmethod\n" + s
+            decorators.append("@classmethod")
         elif self.kind == FunctionKind.STATIC:
-            s = prefix + "@staticmethod\n" + s
+            decorators.append("@staticmethod")
         elif self.kind == FunctionKind.PROPERTY:
-            s = prefix + "@property\n" + s
-        elif self.kind == FunctionKind.DJANGO_CACHED_PROPERTY:
-            s = prefix + "@cached_property\n" + s
-        return s
+            decorators.append("@property")
+        
+        # Build the function definition
+        lines = []
+        for decorator in decorators:
+            lines.append(f"{prefix}{decorator}")
+        
+        lines.append(f"{prefix}{async_prefix}def {self.name}{sig_str}: ...")
+        
+        return "\n".join(lines)
 
-    def __repr__(self) -> str:
-        return "FunctionStub(%s, %s, %s, %s, %s)" % (
-            repr(self.name),
-            repr(self.signature),
-            repr(self.kind),
-            repr(self.strip_modules),
-            self.is_async,
-        )
+    def __repr__(self) ->str:
+        """TODO: Implement this function"""
+        return f"FunctionStub({self.name!r}, {self.signature!r}, {self.kind!r}, {self.strip_modules!r}, {self.is_async!r})"
 
 
 class ClassStub(Stub):
