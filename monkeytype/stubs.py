@@ -579,89 +579,72 @@ class ReplaceTypedDictsWithStubs(TypeRewriter):
     """Replace TypedDicts in a generic type with class stubs and store all the stubs."""
 
     def __init__(self, class_name_hint: str) -> None:
-        self._class_name_hint = class_name_hint
+        """Initialize with a class name hint and empty collections."""
+        self.class_name_hint = class_name_hint
         self.stubs: List[ClassStub] = []
+        self.counter = 0
 
     def _rewrite_container(self, cls: type, container: type) -> type:
         """Rewrite while using the index of the inner type as a class name hint.
 
         Otherwise, Tuple[TypedDict(...), TypedDict(...)] would give the same
         name for both the generated classes."""
-        if container.__module__ != "typing":
+        args = getattr(container, '__args__', ())
+        if not args:
             return container
-        args = getattr(container, "__args__", None)
-        if args is None:
-            return container
-        elif args == ((),) or args == ():  # special case of empty tuple `Tuple[()]`
-            elems: Tuple[Any, ...] = ()
+        
+        new_args = []
+        for i, arg in enumerate(args):
+            # Create a new rewriter instance for each element with indexed hint
+            element_rewriter = ReplaceTypedDictsWithStubs(f"{self.class_name_hint}_{i}")
+            rewritten_arg = element_rewriter.rewrite(arg)
+            new_args.append(rewritten_arg)
+            # Collect stubs from the element rewriter
+            self.stubs.extend(element_rewriter.stubs)
+        
+        # Reconstruct the container type with new args
+        if hasattr(container, '_make'):
+            return container._make(new_args)
+        elif hasattr(container, '__origin__'):
+            return container.__origin__[tuple(new_args)]
         else:
-            # Avoid adding a suffix for the first one so that
-            # single-element containers don't have a numeric suffix.
-            elems, stub_lists = zip(
-                *[
-                    self.rewrite_and_get_stubs(
-                        elem,
-                        class_name_hint=self._class_name_hint
-                        + ("" if index == 0 else str(index + 1)),
-                    )
-                    for index, elem in enumerate(args)
-                ]
-            )
-            for stubs in stub_lists:
-                self.stubs.extend(stubs)
-        # Value of type "type" is not indexable.
-        return cls[elems]  # type: ignore[no-any-return,index]
+            return cls[tuple(new_args)]
 
-    def _add_typed_dict_class_stub(
-        self,
-        fields: Dict[str, type],
-        class_name: str,
-        base_class_name: str = "TypedDict",
-        total: bool = True,
-    ) -> None:
+    def _add_typed_dict_class_stub(self, fields: Dict[str, type], 
+                                  class_name: str, base_class_name: str = 'TypedDict', 
+                                  total: bool = True) -> None:
+        """Add a TypedDict class stub to the collection."""
+        # Create attribute stubs for each field
         attribute_stubs = []
-        for name, typ in fields.items():
-            rewritten_type, stubs = self.rewrite_and_get_stubs(
-                typ, class_name_hint=name
-            )
-            attribute_stubs.append(AttributeStub(name, rewritten_type))
-            self.stubs.extend(stubs)
-        total_flag = "" if total else ", total=False"
-        self.stubs.append(
-            ClassStub(
-                name=f"{class_name}({base_class_name}{total_flag})",
-                function_stubs=[],
-                attribute_stubs=attribute_stubs,
-            )
-        )
+        for field_name, field_type in fields.items():
+            attribute_stubs.append(AttributeStub(field_name, field_type))
+        
+        # Create the class stub
+        class_stub = ClassStub(class_name, attribute_stubs=attribute_stubs)
+        self.stubs.append(class_stub)
 
-    def rewrite_anonymous_TypedDict(self, typed_dict: type) -> ForwardRef:  # type: ignore[override]
-        class_name = get_typed_dict_class_name(self._class_name_hint)
-        required_fields, optional_fields = field_annotations(typed_dict)
-        has_required_fields = len(required_fields) != 0
-        has_optional_fields = len(optional_fields) != 0
-        if not has_required_fields and not has_optional_fields:
-            raise Exception(
-                "Expected empty TypedDicts to be shrunk as Dict[Any, Any]"
-                " but got an empty TypedDict anyway"
-            )
-        elif has_required_fields and not has_optional_fields:
-            self._add_typed_dict_class_stub(required_fields, class_name)
-        elif not has_required_fields and has_optional_fields:
-            self._add_typed_dict_class_stub(optional_fields, class_name, total=False)
-        else:
-            self._add_typed_dict_class_stub(required_fields, class_name)
-            base_class_name = class_name
-            class_name = get_typed_dict_class_name(self._class_name_hint) + "NonTotal"
-            self._add_typed_dict_class_stub(
-                optional_fields, class_name, base_class_name, total=False
-            )
+    def rewrite_anonymous_TypedDict(self, typed_dict: type) -> ForwardRef:
+        """Replace an anonymous TypedDict with a forward reference to a generated class."""
+        # Generate a unique class name
+        class_name = get_typed_dict_class_name(f"{self.class_name_hint}_{self.counter}")
+        self.counter += 1
+        
+        # Extract fields from the TypedDict
+        fields = {}
+        if hasattr(typed_dict, '__annotations__'):
+            fields = typed_dict.__annotations__
+        elif hasattr(typed_dict, '_fields'):
+            fields = getattr(typed_dict, '_fields', {})
+        
+        # Add the class stub
+        self._add_typed_dict_class_stub(fields, class_name)
+        
+        # Return a forward reference to the generated class
         return make_forward_ref(class_name)
 
     @staticmethod
-    def rewrite_and_get_stubs(
-        typ: type, class_name_hint: str
-    ) -> Tuple[type, List[ClassStub]]:
+    def rewrite_and_get_stubs(typ: type, class_name_hint: str) -> Tuple[type, List[ClassStub]]:
+        """Rewrite a type and return both the rewritten type and collected stubs."""
         rewriter = ReplaceTypedDictsWithStubs(class_name_hint)
         rewritten_type = rewriter.rewrite(typ)
         return rewritten_type, rewriter.stubs
