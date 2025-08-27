@@ -265,19 +265,18 @@ class ImportBlockStub(Stub):
         self.imports = imports if imports else ImportMap()
 
     def render(self) -> str:
-        imports = []
+        """TODO: Implement this function"""
+        if not self.imports:
+            return ""
+    
+        import_lines = []
         for module in sorted(self.imports.keys()):
             names = sorted(self.imports[module])
-            if module == "_io":
-                module = module[1:]
-            if len(names) == 1:
-                imports.append("from %s import %s" % (module, names[0]))
-            else:
-                stanza = ["from %s import (" % (module,)]
-                stanza.extend(["    %s," % (name,) for name in names])
-                stanza.append(")")
-                imports.append("\n".join(stanza))
-        return "\n".join(imports)
+            if names:
+                names_str = ", ".join(names)
+                import_lines.append(f"from {module} import {names_str}")
+    
+        return "\n".join(import_lines)
 
     def __repr__(self) -> str:
         return "ImportBlockStub(%s)" % (repr(self.imports),)
