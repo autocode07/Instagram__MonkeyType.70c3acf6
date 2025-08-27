@@ -47,30 +47,20 @@ QueryValue = Union[str, int]
 ParameterizedQuery = Tuple[str, List[QueryValue]]
 
 
-def make_query(
-    table: str, module: str, qualname: Optional[str], limit: int
-) -> ParameterizedQuery:
-    raw_query = """
-    SELECT
-        module, qualname, arg_types, return_type, yield_type
-    FROM {table}
-    WHERE
-        module == ?
-    """.format(
-        table=table
-    )
-    values: List[QueryValue] = [module]
+def make_query(table: str, module: str, qualname: Optional[str], limit: int
+    ) ->ParameterizedQuery:
+    """TODO: Implement this function"""
+    query = f"SELECT * FROM {table} WHERE module = ?"
+    values = [module]
+    
     if qualname is not None:
-        raw_query += " AND qualname LIKE ? || '%'"
-        values.append(qualname)
-    raw_query += """
-    GROUP BY
-        module, qualname, arg_types, return_type, yield_type
-    ORDER BY date(created_at) DESC
-    LIMIT ?
-    """
+        query += " AND qualname LIKE ?"
+        values.append(f"{qualname}%")
+    
+    query += f" LIMIT ?"
     values.append(limit)
-    return raw_query, values
+    
+    return (query, values)
 
 
 class SQLiteStore(CallTraceStore):
