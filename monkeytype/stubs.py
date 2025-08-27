@@ -341,7 +341,8 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         return rendered
 
     def rewrite_container_type(self, container_type: Any) -> str:
-        return repr(container_type)
+        """TODO: Implement this function"""
+        return self._rewrite_container(container_type.__origin__, container_type)
 
     def rewrite_malformed_container(self, container: Any) -> str:
         return repr(container)
