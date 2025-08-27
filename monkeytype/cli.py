@@ -253,11 +253,11 @@ def print_stub_handler(
 ) -> None:
     output, file = None, stdout
     if args.diff:
-        output = get_diff(args, stdout, stderr)
-    else:
         stub = get_stub(args, stdout, stderr)
         if stub is not None:
             output = stub.render()
+    else:
+        output = get_diff(args, stdout, stderr)
     if output is None:
         complain_about_no_traces(args, stderr)
         return
@@ -452,13 +452,6 @@ qualname format.""",
     if handler is None:
         parser.print_help(file=stderr)
         return 1
-
-    with args.config.cli_context(args.command):
-        try:
-            handler(args, stdout, stderr)
-        except HandlerError as err:
-            print(f"ERROR: {err}", file=stderr)
-            return 1
 
     return 0
 
