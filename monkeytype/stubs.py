@@ -510,25 +510,27 @@ class FunctionStub(Stub):
         self.strip_modules = strip_modules or []
         self.is_async = is_async
 
-    def render(self, prefix: str = "") -> str:
-        s = prefix
-        if self.is_async:
-            s += "async "
-        s += "def " + self.name
-        s += render_signature(self.signature, 120 - len(s), prefix) + ": ..."
-        # Yes, this is a horrible hack, but inspect.py gives us no way to
-        # specify the function that should be used to format annotations.
-        for module in self.strip_modules:
-            s = s.replace(module + ".", "")
-        if self.kind == FunctionKind.CLASS:
-            s = prefix + "@classmethod\n" + s
-        elif self.kind == FunctionKind.STATIC:
-            s = prefix + "@staticmethod\n" + s
+    def render(self, prefix: str = '') -> str:
+        """TODO: Implement this function"""
+        parts = []
+    
+        # Add decorators based on function kind
+        if self.kind == FunctionKind.STATIC:
+            parts.append(f"{prefix}@staticmethod")
+        elif self.kind == FunctionKind.CLASS:
+            parts.append(f"{prefix}@classmethod")
         elif self.kind == FunctionKind.PROPERTY:
-            s = prefix + "@property\n" + s
+            parts.append(f"{prefix}@property")
         elif self.kind == FunctionKind.DJANGO_CACHED_PROPERTY:
-            s = prefix + "@cached_property\n" + s
-        return s
+            parts.append(f"{prefix}@cached_property")
+    
+        # Build the function definition line
+        async_keyword = "async " if self.is_async else ""
+        signature = render_signature(self.signature, prefix=prefix)
+        function_def = f"{prefix}{async_keyword}def {self.name}{signature}: ..."
+        parts.append(function_def)
+    
+        return "\n".join(parts)
 
     def __repr__(self) -> str:
         return "FunctionStub(%s, %s, %s, %s, %s)" % (
