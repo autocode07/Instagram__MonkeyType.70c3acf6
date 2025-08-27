@@ -76,19 +76,15 @@ class LikesAggregator(AggregatorInterface[LikedEvent]):
         ]
 
     def _describe(self, events, feedentry, users_by_id: Dict[UserId, User]):
-        users = [users_by_id[e.liker_id].name for e in events]
-        post_name = f'"{feedentry.caption}"'
-        if len(users) == 1:
-            return f"{users[0]} liked your post {post_name}."
-
-        elif len(users) == 2:
-            return f"{users[0]} and {users[1]} liked your post {post_name}."
-
+        """TODO: Implement this function"""
+        names = [users_by_id[event.liker_id].name for event in events]
+    
+        if len(names) == 1:
+            return f"{names[0]} liked your post."
+        elif len(names) == 2:
+            return f"{names[0]} and {names[1]} liked your post."
         else:
-            return (
-                f"{users[0]}, {users[1]} and {len(users) - 2} others "
-                f"liked your post {post_name}."
-            )
+            return f"{', '.join(names[:-1])} and {names[-1]} liked your post."
 
 
 class FollowersAggregator(AggregatorInterface[FollowedEvent]):
