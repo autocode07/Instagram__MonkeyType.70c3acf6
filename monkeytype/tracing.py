@@ -144,36 +144,40 @@ def get_locals_from_previous_frames(frame: FrameType) -> Iterator[Any]:
 def get_func(frame: FrameType) -> Optional[Callable[..., Any]]:
     """Return the function whose code object corresponds to the supplied stack frame."""
     code = frame.f_code
-    if code.co_name is None:
-        return None
-    # First, try to find the function in globals
-    cand = frame.f_globals.get(code.co_name, None)
-    func = _has_code(cand, code)
-    # If that failed, as will be the case with class and instance methods, try
-    # to look up the function from the first argument. In the case of class/instance
-    # methods, this should be the class (or an instance of the class) on which our
-    # method is defined.
-    if func is None and code.co_argcount >= 1:
-        first_arg = frame.f_locals.get(code.co_varnames[0])
-        func = get_func_in_mro(first_arg, code)
-    # If we still can't find the function, as will be the case with static methods,
-    # try looking at classes in global scope.
-    if func is None:
-        for v in frame.f_globals.values():
-            if not isinstance(v, type):
-                continue
-            func = get_func_in_mro(v, code)
-            if func is not None:
-                break
-    # If we still can't find the function, try looking at the locals of all previous frames.
-    if func is None:
-        for v in get_locals_from_previous_frames(frame):
-            if not callable(v):
-                continue
-            func = _has_code(v, code)
-            if func is not None:
-                break
-    return func
+    
+    # First, try to find the function in the frame's globals
+    if code.co_name in frame.f_globals:
+        func = frame.f_globals[code.co_name]
+        result = _has_code(func, code)
+        if result is not None:
+            return result
+    
+    # If not found in globals, try to find it as a method
+    # Look for 'self' or 'cls' in locals to get the object/class
+    frame_locals = frame.f_locals
+    
+    # Try 'self' first (instance methods)
+    if 'self' in frame_locals:
+        obj = frame_locals['self']
+        result = get_func_in_mro(obj.__class__, code)
+        if result is not None:
+            return result
+    
+    # Try 'cls' (class methods)
+    if 'cls' in frame_locals:
+        cls = frame_locals['cls']
+        result = get_func_in_mro(cls, code)
+        if result is not None:
+            return result
+    
+    # Try looking through all values in locals for potential objects
+    for local_var in frame_locals.values():
+        if local_var is not None and hasattr(local_var, '__class__'):
+            result = get_func_in_mro(local_var.__class__, code)
+            if result is not None:
+                return result
+    
+    return None
 
 
 RETURN_VALUE_OPCODE = opcode.opmap["RETURN_VALUE"]
