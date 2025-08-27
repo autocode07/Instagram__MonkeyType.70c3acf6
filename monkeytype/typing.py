@@ -514,20 +514,28 @@ class RewriteMostSpecificCommonBase(TypeRewriter):
         base class having multiple inheritance
         or the object class itself.
         """
+        if not isinstance(klass, type):
+            return []
+    
+        mro = inspect.getmro(klass)
         bases = []
-
-        curr_klass = klass
-
-        while curr_klass is not object:
-            bases.append(curr_klass)
-
-            curr_bases = curr_klass.__bases__
-
-            if len(curr_bases) != 1:
+    
+        # Start from the class itself and work backwards
+        for cls in reversed(mro):
+            # Skip object class
+            if cls is object:
+                continue
+            
+            # Check if this class has multiple inheritance
+            # (more than one base class that isn't object)
+            direct_bases = [base for base in cls.__bases__ if base is not object]
+            if len(direct_bases) > 1:
+                # Stop here - don't include classes with multiple inheritance
                 break
-
-            curr_klass = curr_bases[0]
-        return bases[::-1]
+            
+            bases.append(cls)
+    
+        return bases
 
     def _merge_common_bases(self, first_bases, second_bases):
         """
