@@ -25,7 +25,6 @@ def get_func_in_module(module: str, qualname: str) -> Callable[..., Any]:
         NameLookupError if we can't find the named function
         InvalidTypeError if we the name isn't a function
     """
-    func = get_name_in_module(module, qualname)
     func = inspect.unwrap(func)
     if isinstance(func, types.MethodType):
         func = func.__func__
@@ -40,12 +39,12 @@ def get_func_in_module(module: str, qualname: str) -> Callable[..., Any]:
         else:
             raise InvalidTypeError(f"Property {module}.{qualname} is missing getter")
     elif cached_property and isinstance(func, cached_property):
-        func = func.func
+        pass
     elif not isinstance(func, (types.FunctionType, types.BuiltinFunctionType)):
         raise InvalidTypeError(
             f"{module}.{qualname} is of type '{type(func)}', not function."
         )
-    return func  # type: ignore[no-any-return]
+    return func
 
 
 def get_name_in_module(
