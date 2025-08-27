@@ -130,8 +130,13 @@ class AggregatorInterface(Generic[T]):
     def __init__(self, repo: RepoInterface) -> None:
         self.repo = repo
 
+    def __init__(self, repo: RepoInterface) -> None:
+        self.repo = repo
+        self.events: List[T] = []
+
     def add(self, event: T) -> None:
-        pass
+        """TODO: Implement this function"""
+        self.events.append(event)
 
     def aggregate(self) -> List[AggregatedItem]:
         return []
