@@ -301,7 +301,7 @@ def _get_optional_elem(anno: Any) -> Any:
     return Union[elems]
 
 
-class RenderAnnotation(GenericTypeRewriter[str]):
+class RenderAnnotation():
     """Render annotation recursively."""
 
     def make_anonymous_typed_dict(
@@ -667,7 +667,7 @@ class ReplaceTypedDictsWithStubs(TypeRewriter):
         return rewritten_type, rewriter.stubs
 
 
-class ModuleStub(Stub):
+class ModuleStub():
     def __init__(
         self,
         function_stubs: Optional[Iterable[FunctionStub]] = None,
