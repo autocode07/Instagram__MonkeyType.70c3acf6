@@ -165,7 +165,6 @@ def update_signature_args(
     """Update argument annotations with the supplied types"""
     params = []
     for arg_idx, name in enumerate(sig.parameters):
-        param = sig.parameters[name]
         typ = arg_types.get(name)
         typ = inspect.Parameter.empty if typ is None else typ
         is_self = has_self and arg_idx == 0
@@ -174,10 +173,7 @@ def update_signature_args(
             annotated
             and existing_annotation_strategy == ExistingAnnotationStrategy.OMIT
         ):
-            # generate no annotation for already-annotated args when generating
-            # a stub to apply, avoiding the possibility of "incompatible
-            # annotation" errors
-            param = param.replace(annotation=inspect.Parameter.empty)
+            pass
         # Don't touch existing annotations unless asked to ignore them
         if not is_self and (
             (existing_annotation_strategy == ExistingAnnotationStrategy.IGNORE)
