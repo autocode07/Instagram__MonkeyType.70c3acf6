@@ -99,27 +99,30 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
         )
 
     def _add_if_type_checking_block(self, module: Module) -> Module:
-        if not self.import_items_to_be_moved:
-            return module
-
+        """TODO: Implement this function"""
+        import libcst as cst
+    
+        # Split the module into before and after the insertion point
+        before_imports, after_imports = self._split_module(module)
+    
+        # Get the module containing the imports to be moved
         import_module = self._get_import_module()
-
-        placeholder_module = libcst.parse_module("\nif TYPE_CHECKING:\n    pass\n")
-        type_checking_block_module = self._replace_pass_with_imports(
-            placeholder_module,
-            import_module,
+    
+        # If there are no imports to move, return the original module
+        if not import_module.body:
+            return module
+    
+        # Create the if TYPE_CHECKING: block
+        type_checking_if = cst.If(
+            test=cst.Name("TYPE_CHECKING"),
+            body=cst.IndentedBlock(body=import_module.body),
+            orelse=None
         )
-
-        # Find the point of insertion for the TYPE_CHECKING block
-        statements_before_imports, statements_after_imports = self._split_module(module)
-
-        updated_body_list = [
-            *statements_before_imports,
-            type_checking_block_module,
-            *statements_after_imports,
-        ]
-
-        return module.with_changes(body=updated_body_list)
+    
+        # Reconstruct the module with the TYPE_CHECKING block inserted
+        new_body = before_imports + [type_checking_if] + after_imports
+    
+        return module.with_changes(body=new_body)
 
     @staticmethod
     def _remove_typing_module(import_item_list: List[ImportItem]) -> List[ImportItem]:
