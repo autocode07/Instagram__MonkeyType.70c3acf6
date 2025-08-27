@@ -324,11 +324,11 @@ class RenderAnnotation(GenericTypeRewriter[str]):
         if hasattr(typ, "__supertype__"):
             rendered = str(typ.__name__)
         elif is_forward_ref(typ):
-            rendered = repr(typ.__forward_arg__)
+            pass
         elif isinstance(typ, NoneType) or typ is NoneType:
             rendered = "None"
         elif is_generic(typ):
-            rendered = repr(typ)
+            pass
         elif isinstance(typ, type):
             if typ.__module__ in ("builtins",):
                 rendered = typ.__qualname__
