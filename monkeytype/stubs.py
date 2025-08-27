@@ -840,39 +840,69 @@ def get_updated_definition(
 
 def build_module_stubs(entries: Iterable[FunctionDefinition]) -> Dict[str, ModuleStub]:
     """Given an iterable of function definitions, build the corresponding stubs"""
-    mod_stubs: Dict[str, ModuleStub] = {}
+    # Group entries by module
+    modules: DefaultDict[str, List[FunctionDefinition]] = collections.defaultdict(list)
     for entry in entries:
-        path = entry.qualname.split(".")
-        name = path.pop()
-        class_path = path
-        # TODO: Handle nested classes
-        klass = None
-        if len(class_path) > 0:
-            klass = ".".join(class_path)
-        if entry.module not in mod_stubs:
-            mod_stubs[entry.module] = ModuleStub()
-        mod_stub = mod_stubs[entry.module]
-        imports = get_imports_for_signature(entry.signature)
-        # Import TypedDict, if needed.
-        if entry.typed_dict_class_stubs:
-            imports["mypy_extensions"].add("TypedDict")
-        func_stub = FunctionStub(
-            name, entry.signature, entry.kind, list(imports.keys()), entry.is_async
+        modules[entry.module].append(entry)
+    
+    result: Dict[str, ModuleStub] = {}
+    
+    for module_name, definitions in modules.items():
+        # Separate module-level functions from class methods
+        module_functions: List[FunctionStub] = []
+        class_methods: DefaultDict[str, List[FunctionStub]] = collections.defaultdict(list)
+        all_imports = ImportMap()
+        all_typed_dict_stubs: List[ClassStub] = []
+        
+        for defn in definitions:
+            # Create function stub
+            func_stub = FunctionStub(
+                name=defn.qualname.split('.')[-1],  # Get the function name (last part)
+                signature=defn.signature,
+                kind=defn.kind,
+                strip_modules=[module_name],
+                is_async=defn.is_async
+            )
+            
+            # Collect imports for this function's signature
+            sig_imports = get_imports_for_signature(defn.signature)
+            all_imports.merge(sig_imports)
+            
+            # Collect TypedDict class stubs
+            all_typed_dict_stubs.extend(defn.typed_dict_class_stubs)
+            
+            # Determine if this is a module-level function or class method
+            if '.' in defn.qualname:
+                # This is a class method - get the class name (first part before the dot)
+                class_name = defn.qualname.split('.')[0]
+                class_methods[class_name].append(func_stub)
+            else:
+                # This is a module-level function
+                module_functions.append(func_stub)
+        
+        # Create class stubs
+        class_stubs: List[ClassStub] = []
+        for class_name, methods in class_methods.items():
+            class_stub = ClassStub(
+                name=class_name,
+                function_stubs=methods
+            )
+            class_stubs.append(class_stub)
+        
+        # Create imports stub
+        imports_stub = ImportBlockStub(all_imports)
+        
+        # Create module stub
+        module_stub = ModuleStub(
+            function_stubs=module_functions,
+            class_stubs=class_stubs,
+            imports_stub=imports_stub,
+            typed_dict_class_stubs=all_typed_dict_stubs
         )
-        # Don't need to import anything from the same module
-        imports.pop(entry.module, None)
-        mod_stub.imports_stub.imports.merge(imports)
-        if klass is not None:
-            if klass not in mod_stub.class_stubs:
-                mod_stub.class_stubs[klass] = ClassStub(klass)
-            class_stub = mod_stub.class_stubs[klass]
-            class_stub.function_stubs[func_stub.name] = func_stub
-        else:
-            mod_stub.function_stubs[func_stub.name] = func_stub
-
-        mod_stub.typed_dict_class_stubs.extend(entry.typed_dict_class_stubs)
-
-    return mod_stubs
+        
+        result[module_name] = module_stub
+    
+    return result
 
 
 def build_module_stubs_from_traces(
