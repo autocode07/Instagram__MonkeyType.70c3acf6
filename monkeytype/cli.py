@@ -178,8 +178,6 @@ def apply_stub_using_libcst(
             overwrite_existing_annotations,
             use_future_annotations=confine_new_imports_in_type_checking_block,
         )
-        transformer = ApplyTypeAnnotationsVisitor(context)
-        transformed_source_module = transformer.transform_module(source_module)
 
         if confine_new_imports_in_type_checking_block:
             newly_imported_items = get_newly_imported_items(stub_module, source_module)
