@@ -203,26 +203,59 @@ def apply_stub_using_libcst(
     return transformed_source_module.code
 
 
-def apply_stub_handler(
-    args: argparse.Namespace, stdout: IO[str], stderr: IO[str]
-) -> None:
+def apply_stub_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> None:
+    """Generate and apply a stub to source file."""
     stub = get_stub(args, stdout, stderr)
     if stub is None:
         complain_about_no_traces(args, stderr)
         return
-    module = args.module_path[0]
-    mod = importlib.import_module(module)
-
-    source_path = Path(inspect.getfile(mod))
-    source_with_types = apply_stub_using_libcst(
-        stub=stub.render(),
-        source=source_path.read_text(),
-        overwrite_existing_annotations=args.existing_annotation_strategy
-        == ExistingAnnotationStrategy.IGNORE,
-        confine_new_imports_in_type_checking_block=args.pep_563,
-    )
-    source_path.write_text(source_with_types)
-    print(source_with_types, file=stdout)
+    
+    module, qualname = args.module_path
+    
+    # Find the source file for the module
+    try:
+        spec = importlib.util.find_spec(module)
+        if spec is None or spec.origin is None:
+            print(f"Could not find source file for module {module}", file=stderr)
+            return
+        source_path = Path(spec.origin)
+    except (ImportError, ValueError) as e:
+        print(f"Could not import module {module}: {e}", file=stderr)
+        return
+    
+    if not source_path.exists():
+        print(f"Source file does not exist: {source_path}", file=stderr)
+        return
+    
+    # Read the source file
+    try:
+        with open(source_path, 'r', encoding='utf-8') as f:
+            source_content = f.read()
+    except IOError as e:
+        print(f"Could not read source file {source_path}: {e}", file=stderr)
+        return
+    
+    # Apply the stub to the source
+    try:
+        overwrite_existing = args.existing_annotation_strategy == ExistingAnnotationStrategy.IGNORE
+        modified_source = apply_stub_using_libcst(
+            stub.render(),
+            source_content,
+            overwrite_existing_annotations=overwrite_existing,
+            confine_new_imports_in_type_checking_block=args.pep_563,
+        )
+    except HandlerError as e:
+        print(f"Failed to apply stub: {e}", file=stderr)
+        return
+    
+    # Write the modified source back to the file
+    try:
+        with open(source_path, 'w', encoding='utf-8') as f:
+            f.write(modified_source)
+        print(f"Applied stub to {source_path}", file=stderr)
+    except IOError as e:
+        print(f"Could not write to source file {source_path}: {e}", file=stderr)
+        return
 
 
 def get_diff(

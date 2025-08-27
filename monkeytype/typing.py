@@ -371,7 +371,8 @@ class TypeRewriter(GenericTypeRewriter[type]):
         return container
 
     def rewrite_type_variable(self, type_variable):
-        return type_variable
+        """TODO: Implement this function"""
+        pass
 
     def make_builtin_tuple(self, elements):
         return tuple(elements)
