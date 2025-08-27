@@ -53,20 +53,23 @@ def is_list(typ: type) -> bool:
 
 
 def make_typed_dict(*, required_fields=None, optional_fields=None) -> type:
-    required_fields = required_fields or {}
-    optional_fields = optional_fields or {}
-    assert required_fields.keys().isdisjoint(optional_fields.keys())
-    return TypedDict(
-        DUMMY_TYPED_DICT_NAME,
-        {
-            "required_fields": TypedDict(
-                DUMMY_REQUIRED_TYPED_DICT_NAME, required_fields
-            ),
-            "optional_fields": TypedDict(
-                DUMMY_OPTIONAL_TYPED_DICT_NAME, optional_fields
-            ),
-        },
-    )
+    """TODO: Implement this function"""
+    if required_fields is None:
+        required_fields = {}
+    if optional_fields is None:
+        optional_fields = {}
+    
+    # Create TypedDict for required fields
+    RequiredFieldsDict = TypedDict(DUMMY_REQUIRED_TYPED_DICT_NAME, required_fields, total=True)
+    
+    # Create TypedDict for optional fields  
+    OptionalFieldsDict = TypedDict(DUMMY_OPTIONAL_TYPED_DICT_NAME, optional_fields, total=False)
+    
+    # Create the main TypedDict that contains both
+    return TypedDict(DUMMY_TYPED_DICT_NAME, {
+        'required_fields': RequiredFieldsDict,
+        'optional_fields': OptionalFieldsDict
+    }, total=True)
 
 
 def field_annotations(typed_dict) -> Tuple[Dict[str, type], Dict[str, type]]:
