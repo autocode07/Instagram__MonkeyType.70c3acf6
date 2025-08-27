@@ -422,38 +422,47 @@ class RewriteConfigDict(TypeRewriter):
 class RewriteLargeUnion(TypeRewriter):
     """Rewrite Union[T1, ..., TN] as Any for large N."""
 
-    def __init__(self, max_union_len: int = 5):
-        super().__init__()
+    def __init__(self, max_union_len: int=5):
+        """Initialize with maximum union length before rewriting as Any."""
         self.max_union_len = max_union_len
 
     def _rewrite_to_tuple(self, union):
         """Union[Tuple[V, ..., V], Tuple[V, ..., V], ...] -> Tuple[V, ...]"""
-        value_type = None
-        for t in union.__args__:
-            if not is_generic_of(t, Tuple):
-                return None
-            value_type = value_type or t.__args__[0]
-            if not all(vt is value_type for vt in t.__args__):
-                return None
-        return Tuple[value_type, ...]
+        args = union.__args__
+        
+        # Check if all arguments are tuples
+        if not all(is_generic_of(arg, Tuple) for arg in args):
+            return None
+            
+        # Get the element types from each tuple
+        all_element_types = []
+        for arg in args:
+            tuple_args = getattr(arg, "__args__", ())
+            all_element_types.extend(tuple_args)
+        
+        # If we have element types, create a union of them and return Tuple[Union[...], ...]
+        if all_element_types:
+            element_union = Union[tuple(all_element_types)]
+            return Tuple[element_union, ...]
+        
+        return None
 
     def rewrite_Union(self, union):
-        if len(union.__args__) <= self.max_union_len:
-            return union
-
-        rw_union = self._rewrite_to_tuple(union)
-        if rw_union is not None:
-            return rw_union
-
-        try:
-            for ancestor in inspect.getmro(union.__args__[0]):
-                if ancestor is not object and all(
-                    issubclass(t, ancestor) for t in union.__args__
-                ):
-                    return ancestor
-        except (TypeError, AttributeError):
-            pass
-        return Any
+        """Rewrite large unions as Any, or apply tuple simplification if applicable."""
+        args = union.__args__
+        
+        # First, try to rewrite as tuple if applicable
+        tuple_rewrite = self._rewrite_to_tuple(union)
+        if tuple_rewrite is not None:
+            return tuple_rewrite
+        
+        # If union is too large, rewrite as Any
+        if len(args) > self.max_union_len:
+            return Any
+            
+        # Otherwise, return the union unchanged (after rewriting its elements)
+        rewritten_args = tuple(self.rewrite(arg) for arg in args)
+        return Union[rewritten_args]
 
 
 class RewriteAnonymousTypedDictToDict(TypeRewriter):
