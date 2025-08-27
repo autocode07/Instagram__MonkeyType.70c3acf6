@@ -76,27 +76,36 @@ class MoveImportsToTypeCheckingBlockVisitor(ContextAwareTransformer):
             body=import_module.body,
         )
 
-    def _split_module(self, module: Module) -> Tuple[
-        List[Union[SimpleStatementLine, BaseCompoundStatement]],
-        List[Union[SimpleStatementLine, BaseCompoundStatement]],
-    ]:
-        type_checking_block_add_location = 0
-        gatherer = GatherImportsVisitor(self.context)
-        module.visit(gatherer)
-        all_imports = gatherer.all_imports
-
-        for i, statement in enumerate(module.body):
-            if isinstance(statement, SimpleStatementLine):
-                for possible_import in statement.body:
-                    for last_import in all_imports:
-                        if possible_import is last_import:
-                            type_checking_block_add_location = i + 1
+    def _split_module(self, module: Module) -> Tuple[List[Union[
+        SimpleStatementLine, BaseCompoundStatement]], List[Union[
+        SimpleStatementLine, BaseCompoundStatement]]]:
+        """TODO: Implement this function"""
+        statements_before_imports = []
+        statements_after_imports = []
+    
+        found_first_import = False
+    
+        for statement in module.body:
+            if not found_first_import:
+                # Check if this statement contains an import
+                if isinstance(statement, SimpleStatementLine):
+                    # Check if any of the small statements in this line is an import
+                    for small_stmt in statement.body:
+                        if isinstance(small_stmt, (Import, ImportFrom)):
+                            found_first_import = True
+                            statements_after_imports.append(statement)
                             break
-
-        return (
-            list(module.body[:type_checking_block_add_location]),
-            list(module.body[type_checking_block_add_location:]),
-        )
+                    else:
+                        # No import found in this statement line
+                        statements_before_imports.append(statement)
+                else:
+                    # This is a compound statement, no imports here
+                    statements_before_imports.append(statement)
+            else:
+                # We've already found the first import, everything else goes after
+                statements_after_imports.append(statement)
+    
+        return statements_before_imports, statements_after_imports
 
     def _add_if_type_checking_block(self, module: Module) -> Module:
         if not self.import_items_to_be_moved:

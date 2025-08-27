@@ -304,13 +304,10 @@ def _get_optional_elem(anno: Any) -> Any:
 class RenderAnnotation(GenericTypeRewriter[str]):
     """Render annotation recursively."""
 
-    def make_anonymous_typed_dict(
-        self, required_fields: Dict[str, str], optional_fields: Dict[str, str]
-    ) -> str:
-        raise Exception(
-            "Should not receive an anonymous TypedDict in RenderAnnotation,"
-            f" but was called with required_fields={required_fields}, optional_fields={optional_fields}."
-        )
+    def make_anonymous_typed_dict(self, required_fields: Dict[str, str],
+        optional_fields: Dict[str, str]) ->str:
+        """TODO: Implement this function"""
+        pass
 
     def make_builtin_typed_dict(
         self, name: str, annotations: Dict[str, str], total: bool
