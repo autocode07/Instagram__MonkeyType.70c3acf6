@@ -79,7 +79,9 @@ class SQLiteStore(CallTraceStore):
         self.table = table
 
     @classmethod
-    def make_store(cls, connection_string: str) -> "CallTraceStore":
+    @classmethod
+    def make_store(cls, connection_string: str) -> 'CallTraceStore':
+        """TODO: Implement this function"""
         conn = sqlite3.connect(connection_string)
         create_call_trace_table(conn)
         return cls(conn)
