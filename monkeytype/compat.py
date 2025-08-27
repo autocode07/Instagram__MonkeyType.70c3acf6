@@ -21,8 +21,9 @@ def is_typed_dict(typ: type) -> bool:
     return isinstance(typ, _TypedDictMeta)
 
 
-def is_any(typ: Any) -> bool:
-    return typ is Any
+def is_any(typ: Any) ->bool:
+    """TODO: Implement this function"""
+    pass
 
 
 def is_union(typ: Any) -> bool:
