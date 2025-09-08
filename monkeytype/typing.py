@@ -272,9 +272,6 @@ class GenericTypeRewriter(Generic[T], ABC):
     @abstractmethod
     def rewrite_malformed_container(self, container): ...
 
-    @abstractmethod
-    def rewrite_type_variable(self, type_variable): ...
-
     def _rewrite_container(self, cls, container):
         if container.__module__ != "typing":
             return self.rewrite_malformed_container(container)
@@ -342,11 +339,10 @@ class GenericTypeRewriter(Generic[T], ABC):
             typname = name_of_generic(typ)
         else:
             typname = getattr(typ, "__name__", None)
-        rewriter = getattr(self, "rewrite_" + typname, None) if typname else None
+        rewriter = getattr(
+            self, 'rewrite_' + typname, None) if typname else None
         if rewriter:
             return rewriter(typ)
-        if isinstance(typ, TypeVar):
-            return self.rewrite_type_variable(typ)
         return self.generic_rewrite(typ)
 
 
@@ -369,9 +365,6 @@ class TypeRewriter(GenericTypeRewriter[type]):
 
     def rewrite_malformed_container(self, container):
         return container
-
-    def rewrite_type_variable(self, type_variable):
-        return type_variable
 
     def make_builtin_tuple(self, elements):
         return tuple(elements)
